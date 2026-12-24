@@ -215,7 +215,7 @@ def probe(window):
         # wait for the state itself, not merely for the text to appear
         kept = []
         for _ in range(60):
-            drafts = bv_settings.load().get("ws_drafts") or {}
+            drafts = bv_settings.get("ws_drafts") or {}   # its own file, not settings.json
             kept = [d for d in drafts.values() if "DO[2]=ON" in (d.get("t") or "")
                     or "DO[6]=ON" in (d.get("t") or "")]
             if len(kept) == 2 and all(d.get("x") == 1 for d in kept):
