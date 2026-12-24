@@ -17,6 +17,23 @@ Legend: ✅ shipped · 🔨 being built · 📋 decided, not started · ❓ open
   pendant-style detail.
 - ✅ **LibraryImporter 0.1** — standalone hand-out seeder (robots.json → library
   skeleton), built with a parser seam so it can absorb into the app later.
+- ✅ **1.2** — cameras join the app: Keyence CV-X and Matrox backups, the
+  photos tab, live remotes, cameras that name themselves and nest under their
+  robot — plus the posed 3D robot on built-in FANUC kinematics.
+- ✅ **1.3 / 1.3.1** — the live camera wall and six new scan checks; then the
+  honesty pass, browser-style backup tabs with pop-out windows, and the phone
+  view.
+- ✅ **1.4** — the multi-robot edit workspace for `.LS` programs, and tear-off
+  backup tabs.
+- ✅ **1.5** — the library overhaul; in the workspace, both diff views and the
+  four-pane split; CV-X simulator workspaces and self-naming; the scan report
+  as a tree.
+- ✅ **1.6** — the camera's 3D view with STL extract, background scans,
+  cleanup that stages moves instead of deleting, remotes on the tab strip.
+- ✅ **1.7 / 1.7.1** — drag-in import and backup export, the plant-link pill,
+  programs drawn and played in 3D, whole position cards, a camera wall lit end
+  to end, floating camera boxes with a camera window and a picker, HTTP
+  backups for global-5 robots, and the boot fix.
 
 ## 1.x train — small, mostly independent slices
 
@@ -64,15 +81,23 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   cross-library program finder) is still a synchronous call — promoting it to
   the same job shape is the natural next slice if plant-scale searches start
   to hurt.
-- 📋 **More scan checks** — simulated-IO-left-on, general override < 100%,
-  alarm-frequency summary, controller clock drift, uninitialized PRs
-  referenced by programs.
+- 📋 **More scan checks** — two left from the original list: an
+  alarm-frequency summary, and simulated-IO-left-on, which waits on ground
+  truth (a backup pulled with an IO point simulated on purpose, to prove the
+  detection against). General override < 100%, controller clock drift and
+  uninitialized PRs in use shipped in 1.3, alongside remarked positions/logic
+  and untaught points; PAUSE, logic on continuous motion and S## subroutine
+  discipline followed.
 - 📋 **Golden-robot compare** — pick a reference robot; the scan flags every
   deviation from it across a line.
 - 📋 **First-run tips + in-app help** — bundled docs (plant PCs are offline),
-  empty-state guidance.
-- 📋 **UI scaling audit + XXL preset** — raise the current 24px/160% caps
-  without layouts collapsing; probe-gated at the extremes.
+  empty-state guidance. The need is real: a tech ran two copies of the app
+  side by side because they never found compare. A first help window was
+  built and shelved (`wip/help-screen-v1` — its topic content is worth
+  mining); the lane is open.
+- 📋 **UI scaling audit + XXL preset** — half landed: text size runs to 32px
+  (was 24) and `ui_batch_probe` checks cards and dialogs at 32px. Left: the
+  one-click XXL preset, and the toolbar size, still capped at 160%.
 - ✅ **Auto-update check** — shipped: the packaged exe pings GitHub releases
   once on boot (toast + statusbar pill, fully offline-tolerant), the about
   box checks manually anywhere; see CHANGELOG.
@@ -87,6 +112,9 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   the very table the panel already reads, so there is no second source of truth.
 - 📋 **Library-wide content search** — "which robots call PROG_X / use R[57] /
   reference DI[279]" across the whole library, not just the open backup.
+  Today search covers the one open backup, and the only library-wide finder
+  (`ws_find_programs`, the edit workspace's add-many picker) matches program
+  names, not contents.
 - 📋 **Absorb `tools/restyle.py`** — the style-clone kit builder gets UI inside
   the app.
 - ❓ **Scheduled backups** — nightly fleet backup reusing the run log / retry /
@@ -105,8 +133,8 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   entry and the shared password prompt rides along — but the **edit modal sends a
   user with no password**, and none of it is documented or discoverable. So this
   is smaller than it looks: finish the modal's credential pair, then say so in
-  the UI. Until it lands, a rotated-credential site cannot back its cameras up
-  at all.
+  the UI. Until it lands, a rotated-credential site has only that
+  undocumented, half-working path.
 
 ## 3D View follow-ups
 
@@ -117,7 +145,7 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   self-verifies against the controller's printed TCP; "-IF" flange
   adapters are measured per robot from the backup. Unmatched types
   honestly stay un-posed.
-- 🔨 **Robot meshes in the viewport** — the skeleton wants a body: Roboguide
+- 📋 **Robot meshes in the viewport** — the skeleton wants a body: Roboguide
   `.rcf`/`.hsf` mesh crack, or `.rmd`/STL/OBJ import (the `.rmd` format is
   fully reversed), then the capsule fitter for arm bubbles ("visual approx —
   not the DCS model" labeling per the locked ruling). **New route as of
@@ -126,7 +154,9 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   robot-specific code (32,250 facets, an M-20iD/35). Caveat that decides how
   usable it is here: it is ONE fused mesh at its saved pose, not per-link
   parts, so it cannot be posed by joint angles without a split — fine as a
-  static body, not a substitute for per-link geometry.
+  static body, not a substitute for per-link geometry. Unclaimed as of
+  2026-09-24 (it was marked 🔨, but no mesh has reached the robot viewport);
+  claim the lane before starting.
 - ✅ **Program points in 3D** — pick a program in the 3D view (toolbar picker,
   or "view in 3d" from the programs tab) and its taught path draws among the
   zones: cartesian points composed through their own UFRAME, joint-recorded
@@ -149,6 +179,8 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   — the picker lists a program's taught-point count, but not how many of its
   moves resolve. A listing whose points are all masked, or all behind runtime
   offsets, looks as promising as one that draws perfectly until you pick it.
+  (The picker already hides programs with no taught points at all, behind a
+  "show all" toggle.)
 - 📋 **Cycle time for real** — acceleration and deceleration ramps, CNT
   blending between moves, and the per-model maximum joint rates a percentage
   move is actually a percentage OF. The first two are motion-planner work; the
@@ -206,9 +238,6 @@ Each of these is deliberately scoped to land on its own. Good places to start.
   in meshview.js `redraw()` (one line) — forfeits the cull's half, keeps the
   batching/sort/coarse speedups, and suspects 1 and the cull half of 2
   vanish with it.
-- 📋 **Program points in 3D** — plot a program's Cartesian positions among
-  the zones (compose their UFRAME); joint-rep points can now use the same
-  forward kinematics the posed arm runs on.
 - 📋 **Rail + mount variants** — the pose validator exposed them: rail
   robots miss by exactly their carriage travel (pure translation, perfect
   orientation) and some mounts by a constant rotation. Both refuse to pose
@@ -236,10 +265,10 @@ Each of these is deliberately scoped to land on its own. Good places to start.
 Attach vision devices to robot entries; open a robot, see its cameras;
 one click backs up the robot + all its cameras together.
 
-- 🔨 **Phone view** — QR handoff to a phone browser mirroring the Matrox
+- ✅ **Phone view** — QR handoff to a phone browser mirroring the Matrox
   window (the app window's client area, grabbed live via GDI + stdlib PNG so
   it follows moves/resizes; hand-rolled stdlib QR; camera-direct HMI relay
-  kept as the API variant). Landing on the `phone-view` branch. Design
+  kept as the API variant). Shipped in 1.3.1; top-bar button in 1.4. Design
   history, so nobody re-treads it: a snip-a-rectangle picker was built first
   and cut — WebView2 can't do transparent or capture-excluded windows on
   Win11 (so no live hollow frame), and even the fullscreen-screenshot picker
@@ -294,9 +323,8 @@ one click backs up the robot + all its cameras together.
   `tests/ui_camfloat_probe.py` (45 checks), including the two leaks that are
   invisible in review: a box closed mid-drive (where `cvx_tile_stop` is a
   deliberate no-op and hands back nothing), and a `take` whose `adopt` then
-  fails. Natural next slice if wanted: **Matrox control in a box** — the same
-  sandboxed operator-page iframe `mtxremote.js` builds, extracted rather than
-  copied.
+  fails. Matrox control in a box has since landed too (see the camera window,
+  above).
 
 - ✅ **Pick which cameras tile** (`cam-pick`) — a wall of sixty tiles is not
   the wall a tech watching one line wants, so the cam lens's toolbar gained a
@@ -380,7 +408,7 @@ one click backs up the robot + all its cameras together.
   on its own SD card and our backup currently misses them. Cheap: one more
   target in `keyence_enumerate`, gated like `box/` since size is unknown.
 
-- 🔨 **CV-X photos** — the photos tab now covers Keyence as well as Matrox.
+- ✅ **CV-X photos** — the photos tab now covers Keyence as well as Matrox.
   A CV-X stores every scene twice, a grayscale photo and a height map of the
   same moment, so the two pair into one record and the hero crossfades between
   them on a slider. The height file is *not* a photo: 24-bpp BGR packing a
@@ -393,7 +421,7 @@ one click backs up the robot + all its cameras together.
   the phone view's stdlib encoder, decimated during the decode so a 12 MB
   master costs ~0.4 s and the stack stays locked. What there is to show is
   mostly taught masters; timestamped triggers only exist when a tech turned
-  image logging on. Landing on the `cvx-photos` branch.
+  image logging on. Merged in #13.
 
 - ✅ **A Matrox backup carries a run of photos, and re-runs stop cloning
   folders** (landed on `mtx-photo-history`) — the pull took the newest
@@ -444,21 +472,29 @@ one click backs up the robot + all its cameras together.
   experiment repeated one setting at a time; see `docs/subsystems/parsing.md`
   §8 items 10–11.
 
-- 🔨 **Discovery** — agreed direction: probe the DesignAssistant web portal
-  (:80/:443) and EtherNet/IP ListIdentity (UDP 44818, Matrox vendor ID) for
-  the newer Iris GTX — the old FTP/SMB port gates only find Keyence CV-X and
-  the older GTR.
-- 🔨 **GTX backup transport** — SSH/SFTP (or a DA HTTP export), not SMB; SMB
-  stays as the GTR fallback. Blocked on a live credentials/endpoint spike.
-- 📋 **Data model** — cameras link to a robot via sidecar *config* (a parent
-  id), never by folder identity; group backup fans out to per-device jobs and
-  reuses the complete-marker / run-log / retry machinery per device.
-- ❓ **Shared cameras** — can one camera serve two robots? Decides whether the
-  link is single-parent or a list.
+- ✅ **Discovery** — an EtherNet/IP ListIdentity broadcast (UDP 44818, sent
+  twice because busy subnets lose replies) finds Matrox cameras by their
+  vendor ID, even one whose share is closed, and only those hosts get the SMB
+  probe; a CV-X answers with its FTP banner. The DesignAssistant web-portal
+  probe (:80/:443) was not needed. Shipped across v0.99d–g.
+- ✅ **GTX backup transport** — SMB after all: the camera is a Samba server
+  (the `\\<ip>\mtxuser` share a tech opens in Explorer), port 21 is closed
+  and SSH refuses the DA login. The first live pull was a GTX2000 (v0.99f).
+- ✅ **Cameras link to their robot** — through sidecar *config*
+  (`linked_robot_id`), never folder identity; linked cameras fold under their
+  robot in the library and show in its photos tab.
+- 📋 **Back up a robot and its cameras in one click** — the other half of the
+  data model. Today a backup takes exactly the ticked rows (a camera folded
+  under its robot is never silently included); the plan is a fan-out to
+  per-device jobs that reuses the complete-marker / run-log / retry machinery
+  per device.
+- ❓ **Shared cameras** — can one camera serve two robots? The link shipped
+  single-parent (`linked_robot_id` holds one id), so a list would now mean a
+  sidecar schema change.
 
 ## DCDL importer
 
-- 🔨 **Backup-folder import** (claimed 2026-08-14, branch `import-backups`) —
+- ✅ **Backup-folder import** (shipped in 1.7) —
   drag an existing backup folder (one robot or a whole slice) onto
   `+ add robot`, pick plant/line, and the app copies it into the library tree
   for the normal scan to adopt. The drop-side sibling of the LibraryImporter
@@ -517,6 +553,10 @@ In progress (claimed 2026-07-23, first slices building on main):
 - 📋 Next in this lane: insert-CALL picker (pick a real program/macro from
   the backup), then validation/autocomplete against the backup's own IO and
   register tables.
+- 📋 **The deploy half has no code yet.** Edited `.LS` export is built (one
+  folder per robot, never into a backup); the register/PR/frame APPLY
+  program, the USB bundle's manifest + pendant checklist, live comment push
+  and any DCS export are the principles below, still unbuilt.
 
 Decided principles (these are settled — build against them):
 
@@ -547,6 +587,21 @@ Decided principles (these are settled — build against them):
 - ❓ Open spikes: ASCII-upload option coverage on real fleets, the web comment
   hook's availability per controller generation, macro-table writability
   inventory, edits-workspace schema.
+
+## Foundations — not features, still claimable
+
+- 📋 **Commit the core parser tests.** The suites for programs, registers,
+  IO, frames, sysvars, DCS, macros, alarms, the `.VA` tokenizer and compare,
+  among others, run only against the private sample tree, so a clean clone
+  (every fork) tests none of that code. Synthetic fixtures that mirror real
+  file shapes (CLAUDE.md's rule for parser tests) would let them be tracked.
+- 📋 **Split `tabs/home.js`** — [the proposal](docs/proposals/home-split.md)
+  was written when the file was ~2,300 lines; it is ~3,600 now.
+- 📋 **Subsystem docs for the rest of the tree** — four docs cover the parser
+  layer, backup capture, the 3D viewer and remote/mobile;
+  `python tools/doc_coverage.py` lists the rest (98 of 159 shipped files on
+  2026-09-24, `api.py`, `library.py`, `compare.py` and `healthscan.py` among
+  them).
 
 ## Parking lot (real, but not next)
 
