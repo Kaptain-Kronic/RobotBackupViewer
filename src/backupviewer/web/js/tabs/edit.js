@@ -199,6 +199,15 @@
       "review…");
     el.reviewBtn.addEventListener("click", function () { showReview(); });
     bar.appendChild(el.reviewBtn);
+    /* save = record the edits in each robot's HISTORY in the library (an
+       "edited" entry beside its backups - edits.py); export = write them to
+       a folder or stick. Neither ever touches a robot or a backup. */
+    el.saveBtn = BV.el("button", { class: "btn",
+      title: "keep these edits in each robot's history in the library - an " +
+             "\"edited\" entry beside its backups (ctrl+s). Nothing is written " +
+             "to a robot or into a backup." }, "save");
+    el.saveBtn.addEventListener("click", function () { showSave(); });
+    bar.appendChild(el.saveBtn);
     el.exportBtn = BV.el("button", { class: "btn primary" }, "export…");
     el.exportBtn.addEventListener("click", showExport);
     bar.appendChild(el.exportBtn);
@@ -302,16 +311,26 @@
 
   function updateCounts() {
     if (!el.counts) return;
-    /* pending, not dirty: a rename is a real change with no buffer edit, and
-       gating export on buffer dirt alone made a rename-only set unexportable */
-    var n = BV.workspace.count(), d = BV.workspace.pendingCount();
-    var robots = BV.workspace.byRobot().length;
+    /* CHANGED, not dirty: what an export writes is everything that differs
+       from its source - a rename with no buffer edit included (gating on
+       buffer dirt made a rename-only set unexportable), and a program that
+       was already saved or exported too (gating on "since the last export"
+       made a saved edit impossible to put on a stick). Save is the one gated
+       on unsaved work: re-saving what history already holds adds nothing. */
+    var n = BV.workspace.count(), d = BV.workspace.changedCount();
+    var unsaved = BV.workspace.unsavedRoots().length;
+    /* an import batch is not a robot - it is counted as what it is */
+    var groups = BV.workspace.byRobot();
+    var imports = groups.filter(isImportGroup).length;
+    var robots = groups.length - imports;
     el.counts.textContent = n
-      ? robots + (robots === 1 ? " robot · " : " robots · ") + n + " programs" +
-        (d ? " · " + d + " edited" : "")
+      ? (robots ? robots + (robots === 1 ? " robot · " : " robots · ") : "") +
+        (imports ? imports + (imports === 1 ? " import · " : " imports · ") : "") +
+        n + " programs" + (d ? " · " + d + " edited" : "")
       : "nothing in the workspace yet";
     el.exportBtn.textContent = d ? "export " + d + " file" + (d === 1 ? "" : "s") + "…" : "export…";
     el.exportBtn.disabled = !d;
+    if (el.saveBtn) el.saveBtn.disabled = !unsaved;
     /* review stays available while anything is IN the workspace: a review of a
        clean program answers "no changes" plainly instead of being unreachable */
     if (el.reviewBtn) el.reviewBtn.disabled = !n;
@@ -388,6 +407,16 @@
       "find…");
     fnd.addEventListener("click", showProgramFinder);
     el.railHead.appendChild(fnd);
+    /* intake from OUTSIDE the library: .LS files off a stick or a share.
+       Dropping files or a folder anywhere on the workspace does the same. */
+    var imp = BV.el("button", { class: "btn",
+      style: "padding:.1rem .4rem;font-size:.7rem",
+      title: "bring .LS programs in from outside the library - a USB stick, a " +
+             "share. They are copied in first, so the stick can come out. " +
+             "(dropping files or a folder on the workspace does the same)" },
+      "import…");
+    imp.addEventListener("click", pickImport);
+    el.railHead.appendChild(imp);
     if (BV.workspace.count()) {
       var clr = BV.el("button", { class: "btn",
         style: "padding:.1rem .4rem;font-size:.7rem",
@@ -412,12 +441,14 @@
 
     el.railBody.innerHTML = "";
     el.progRows = [];
+    el.groupHeads = {};
     var groups = BV.workspace.byRobot();
     if (!groups.length) {
       el.railBody.appendChild(BV.el("div", { class: "ws-empty" },
         '<div class="big">the workspace is empty</div>' +
         '<div class="hint">add programs from the programs tab, a compare, ' +
-        "or right-click a robot in the library</div>"));
+        "or right-click a robot in the library — or import .LS files " +
+        "from a stick</div>"));
       return;
     }
     groups.forEach(function (g) {
@@ -428,6 +459,9 @@
       var h = BV.el("div", { class: "ws-robot-h", title: g.root });
       h.appendChild(BV.el("span", { class: "caret" }, folded ? "▸" : "▾"));
       h.appendChild(BV.el("span", { class: "nm" }, BV.esc(g.label)));
+      var sp = sourcePill(g.root);
+      if (sp) h.appendChild(sp);
+      el.groupHeads[g.root] = h;
       var right = BV.el("span",
         { style: "margin-left:auto;display:flex;gap:.3rem;align-items:center" });
       if (dirtyN) right.innerHTML = BV.pill(dirtyN + " edited", "warn");
@@ -493,6 +527,120 @@
         el.progRows.push({ el: row, id: keyOf(e) });
       });
     });
+    /* what each source IS arrives async (once per root) - its pill is added
+       to the header IN PLACE: rebuilding the rail here could land between the
+       two halves of a double-click and eat the open (the rail lesson) */
+    BV.workspace.fetchSources(groups.map(function (g) { return g.root; })).then(function (fresh) {
+      if (!fresh || !el.groupHeads) return;
+      Object.keys(el.groupHeads).forEach(function (root) {
+        var head = el.groupHeads[root];
+        if (!head.isConnected || head.querySelector(".ws-src")) return;
+        var pill = sourcePill(root);
+        if (pill) head.insertBefore(pill, head.querySelector(".nm").nextSibling);
+      });
+    });
+  }
+
+  /* ---- sources: what a working-set group came from ---- */
+  function fmtWhen(t) { return t ? String(t).replace("T", " ").slice(0, 16) : ""; }
+  function shortWhen(t) { return t ? String(t).replace("T", " ").slice(5, 16) : ""; }
+  function isImportGroup(g) {
+    return g.programs.some(function (e) { return e.origin === "import"; });
+  }
+  /* the header pill for a source that is not a plain library backup - an
+     edited copy from a robot's history, an import, a folder that is gone */
+  function sourcePill(root) {
+    var si = BV.workspace.sourceInfo(root);
+    if (!si) return null;
+    var p = null;
+    if (si.kind === "edit") {
+      p = BV.pill.node("edited " + shortWhen(si.when), "acc");
+      p.title = "an edited copy from this robot's history, saved " + fmtWhen(si.when) +
+        (si.base_when ? ", on the backup of " + fmtWhen(si.base_when) : "") +
+        (si.base_missing ? " - that backup is no longer in the library" : "") +
+        (si.note ? "\nnote: " + si.note : "");
+    } else if (si.kind === "import") {
+      p = BV.pill.node("imported", "ghost");
+      p.title = "copied in from " + (si.source || "outside the library") +
+        (si.when ? " at " + fmtWhen(si.when) : "") + " - the stick can come out";
+    } else if (si.kind === "missing") {
+      p = BV.pill.node("gone", "err");
+      p.title = "this source folder is no longer there";
+    }
+    if (p) p.classList.add("ws-src");
+    return p;
+  }
+  /* what an entry's ORIGINAL honestly is: an edited copy and an import are
+     not backups, so the review never calls them one (a backup opened from a
+     folder outside the library still is one) */
+  function originWord(root, short) {
+    var si = BV.workspace.sourceInfo(root);
+    var k = si ? si.kind : "backup";
+    if (k === "edit") return short ? "saved edit" : "the edited copy saved " + fmtWhen(si.when);
+    if (k === "import") return short ? "imported copy" : "the imported copy";
+    return short ? "backup" : "the backup";
+  }
+
+  /* ------------------------------------------------------------------ *
+   * import: programs from OUTSIDE the library
+   *
+   * The import… picker and a drop anywhere on the workspace both land in
+   * importPaths. The backend COPIES the programs into the app's own imports
+   * folder before anything opens them (edits.py): a pulled stick, or a file
+   * someone changes on it, must never move an open editor's baseline. Each
+   * source folder becomes its own group, pilled "imported"; a stick file
+   * already imported with the same bytes is not added twice.
+   * ------------------------------------------------------------------ */
+  function pickImport() {
+    BV.api.call("ws_import_pick").then(function (paths) {
+      if (paths && paths.length) importPaths(paths);
+    }).catch(function (e) { BV.toast("import failed: " + (e.message || e), 4500); });
+  }
+
+  function importPaths(paths) {
+    if (!paths || !paths.length) return;
+    BV.api.call("ws_import_files", paths).then(function (res) {
+      var added = [], twins = 0;
+      (res.batches || []).forEach(function (b) {
+        (b.programs || []).forEach(function (p) {
+          if (BV.workspace.hasImport(p.source, p.sha1)) { twins++; return; }
+          var made = BV.workspace.add({ root: b.root, label: b.label, file: p.file,
+            name: p.name, origin: "import", source: p.source, sha1: p.sha1 });
+          if (made) added.push(made);
+        });
+      });
+      afterChange();
+      if (added.length) openTab(added[0]);
+      reportImport(res, added.length, twins);
+    }).catch(function (e) { BV.toast("import failed: " + (e.message || e), 4500); });
+  }
+
+  function reportImport(res, n, twins) {
+    var rej = res.rejected || [];
+    var bits = [n ? "imported " + n + " program" + (n === 1 ? "" : "s")
+                  : "nothing new imported"];
+    if (twins) bits.push(twins + " already in the workspace");
+    if (res.skipped) {
+      bits.push(res.skipped + " other file" + (res.skipped === 1 ? "" : "s") + " left alone");
+    }
+    if (res.truncated) bits.push("stopped at the import limit");
+    if (!rej.length) { BV.toast(bits.join(" · "), 3500); return; }
+    /* refusals are listed with their reasons - never a silent drop */
+    var body = BV.el("div", { class: "ws-imp" });
+    body.appendChild(BV.el("div", { style: "margin-bottom:.5rem" }, BV.esc(bits.join(" · "))));
+    body.appendChild(BV.el("div", { class: "dim", style: "font-size:.8rem;margin-bottom:.3rem" },
+      "not imported:"));
+    rej.forEach(function (r) {
+      body.appendChild(BV.el("div", { class: "ws-imp-row", title: r.path },
+        '<span class="nm">' + BV.esc(String(r.path).split(/[\\/]/).pop()) + "</span>" +
+        '<span class="dim">' + BV.esc(r.reason) + "</span>"));
+    });
+    var acts = BV.el("div", { style: "display:flex;justify-content:flex-end;margin-top:.8rem" });
+    var ok = BV.el("button", { class: "btn primary" }, "ok");
+    acts.appendChild(ok);
+    body.appendChild(acts);
+    var m = BV.modal("import", body);
+    ok.addEventListener("click", function () { m.close(true); });
   }
 
   /* ------------------------------------------------------------------ *
@@ -1494,6 +1642,15 @@
       host.innerHTML = "";
       editors[k] = BV.lsEditor(host, {
         text: buf.text,
+        /* the point table rides every undo step WITH the text: ctrl+z after
+           a renumber brings back the old numbers and which data each owns */
+        meta: {
+          get: function () { return BV.workspace.pmSnapshot(t); },
+          set: function (s, txt) {
+            BV.workspace.pmRestore(t, s, txt);
+            setTimeout(function () { refreshDetails(t); }, 0);
+          },
+        },
         onChange: function (txt) {
           BV.workspace.setBody(t, txt);
           updateCounts();
@@ -1734,14 +1891,172 @@
     ac.appendChild(prow);
     box.appendChild(ac);
 
-    var positions = buf.positions || [];
-    if (positions.length) box.appendChild(positionsCard(t, positions));
+    box.appendChild(positionsCard(t));
     return box;
   }
 
-  function positionsCard(t, positions) {
+  /* ------------------------------------------------------------------ *
+   * points: the details panel and the lines are ONE list
+   *
+   * BV.workspace keeps each program's point table (its /POS records, by
+   * original number -> the number and comment each has now). This card is
+   * that table, in the order the program first uses each point: change a
+   * comment or a number here and every line using the point changes with
+   * it; change one on a line and, once the caret leaves that line, the
+   * table and every other line follow. renumber is the pendant's RENUMBER.
+   * Each change is ONE editor undo step, and undo restores the table with
+   * the text.
+   * ------------------------------------------------------------------ */
+  var posCards = {};         /* entry id -> the live positions card, refreshed in place */
+
+  function positionsCard(t) {
+    var view = BV.workspace.pointsView(t);
+    var n = view.rows.length + view.unused.length;
+    if (!n) {
+      /* no points yet: an empty slot, so the first one typed can appear */
+      posCards[t.id] = BV.el("div");
+      return posCards[t.id];
+    }
     var pc = BV.el("div", { class: "card edpos" });
-    pc.innerHTML = '<h3>positions <span class="count">' + positions.length + "</span></h3>";
+    var h = BV.el("h3", null, 'positions <span class="count">' + n + "</span>");
+    /* offered only when it would move something (an action with nothing to
+       act on vanishes, never greys) */
+    var inOrder = view.rows.concat(view.unused).every(function (r, i) { return r.id === i + 1; });
+    if (!inOrder) {
+      var rn = BV.el("button", { class: "btn edpos-renumber",
+        title: "renumber the points 1, 2, 3… in the order the program first uses " +
+               "them, like the pendant's RENUMBER: a point used on several lines " +
+               "keeps one number, and every point keeps its own position data. " +
+               "ctrl+z in the editor undoes it" }, "renumber");
+      rn.addEventListener("click", function () { doRenumber(t); });
+      h.appendChild(rn);
+    }
+    pc.appendChild(h);
+    view.rows.forEach(function (r) { pointBlock(pc, t, r); });
+    if (view.unused.length) {
+      pc.appendChild(BV.el("div", { class: "edpos-sec" },
+        "not used by any line — kept with the program"));
+      view.unused.forEach(function (r) { pointBlock(pc, t, r); });
+    }
+    posCards[t.id] = pc;
+    return pc;
+  }
+
+  /* rebuild the card from the table. Never under a field being typed in (a
+     commit fired by clicking INTO the card would destroy the very field
+     clicked) - it catches up once focus leaves the card. A forced rebuild
+     (the user's own change just landed) puts focus back on the same field. */
+  function refreshDetails(t, force) {
+    var old = t && posCards[t.id];
+    if (!old || !old.isConnected) return;
+    var focused = old.contains(document.activeElement) ? document.activeElement : null;
+    if (focused && !force) {
+      if (!old._bvStale) {
+        old._bvStale = true;
+        old.addEventListener("focusout", function once() {
+          setTimeout(function () {
+            if (!old.isConnected || old.contains(document.activeElement)) return;
+            old.removeEventListener("focusout", once);
+            refreshDetails(t, true);
+          }, 0);
+        });
+      }
+      return;
+    }
+    var key = focused && focused.getAttribute("data-f");
+    var fresh = positionsCard(t);
+    old.parentNode.replaceChild(fresh, old);
+    if (key) {
+      var back = fresh.querySelector('[data-f="' + key + '"]');
+      if (back) try { back.focus(); } catch (x) {}
+    }
+  }
+
+  /* a point change landed in the buffer: hand the new text to the editor as
+     one undoable step (or re-pair the current step when only the table moved) */
+  function applyPointResult(t, res) {
+    var ed = editors[keyOf(t)];
+    if (res && res.text !== null && res.text !== undefined) {
+      if (ed) ed.applyText(res.text);
+    } else if (ed) {
+      ed.touchMeta();
+    }
+    updateCounts();
+    refreshDirtyMarks();
+    refreshDetails(t, true);
+    if (activeTab() && keyOf(activeTab()) === keyOf(t)) renderNav();
+  }
+
+  function doRenumber(t) {
+    var res = BV.workspace.renumberPoints(t);
+    if (res.error) { BV.toast(res.error, 3500); return; }
+    if (!res.moved) { BV.toast("the points are already numbered in order"); return; }
+    applyPointResult(t, res);
+    BV.toast("renumbered " + res.moved + " point" + (res.moved === 1 ? "" : "s") +
+             " — each kept its position data · ctrl+z undoes it", 3500);
+  }
+
+  /* one point: its number and comment (both write through to every line),
+     then its /POS data - addressed by the ORIGINAL number, which is what
+     the export's value splices key on - or an honest "no data yet" */
+  function pointBlock(pc, t, r) {
+    /* resolved at EVENT time: a point with data is known by its original
+       number (stable through renames); a data-less one only by its number */
+    var key = r.pid !== null ? "p" + r.pid : "d" + r.id;
+    function current() {
+      var n = r.pid !== null ? BV.workspace.currentPointId(t, r.pid) : null;
+      return n !== null ? n : r.id;
+    }
+    var head = BV.el("div", { class: "edpos-p" + (r.pos ? "" : " nodata") });
+    var num = BV.el("input", { type: "text", class: "edpos-num", spellcheck: "false",
+      "data-f": "n" + key,
+      title: "this point's number - change it and every line using the point " +
+             "follows, its position data with it" });
+    num.value = String(r.id);
+    num.addEventListener("change", function () {
+      var res = BV.workspace.renumberPoint(t, current(), num.value.trim());
+      if (res.error) {
+        num.classList.add("err");
+        BV.toast(res.error, 4000);
+        return;
+      }
+      applyPointResult(t, res);
+    });
+    head.appendChild(BV.el("span", { class: "pid" }, "P["));
+    head.appendChild(num);
+    head.appendChild(BV.el("span", { class: "pid" }, "]"));
+    var cmt = BV.el("input", { type: "text", placeholder: "comment", spellcheck: "false",
+      "data-f": "c" + key,
+      title: "this point's comment - every line using the point carries it" });
+    cmt.value = r.comment || "";
+    cmt.addEventListener("change", function () {
+      var res = BV.workspace.setPointComment(t, current(), cmt.value);
+      if (res.error) {
+        cmt.classList.add("err");
+        BV.toast(res.error, 4000);
+        return;
+      }
+      applyPointResult(t, res);
+    });
+    head.appendChild(cmt);
+    var meta = BV.el("span", { class: "uses" },
+      r.uses ? r.uses + (r.uses === 1 ? " line" : " lines") : "");
+    if (r.disagree) {
+      meta.innerHTML += ' <span class="pill warn" title="the lines using this point carry ' +
+        'different comments - the details show the one its data will be saved under">' +
+        "comments differ</span>";
+    }
+    head.appendChild(meta);
+    pc.appendChild(head);
+    if (!r.pos) {
+      pc.appendChild(BV.el("div", { class: "edpos-none" },
+        "no position data — a new point; the pendant shows it uninitialized"));
+      return;
+    }
+    positionFields(pc, t, r.pos);
+  }
+
+  function positionFields(pc, t, pos) {
     var isNum = function (v) { return /^-?\d+(\.\d+)?$/.test(v); };
     var isUfUt = function (v) { return /^(\d+|F)$/i.test(v); };
     function field(id, gp, name, current, masked, check) {
@@ -1771,57 +2086,79 @@
       cell.appendChild(inp);
       return cell;
     }
-    positions.forEach(function (pos) {
-      var head = BV.el("div", { class: "edpos-p" });
-      head.appendChild(BV.el("span", { class: "pid" }, "P[" + pos.id + "]"));
-      var cmt = BV.el("input", { type: "text", placeholder: "comment" });
-      var ce = BV.workspace.getPos(t, pos.id, 1, "comment");
-      cmt.value = ce !== null ? ce : (pos.comment || "");
-      cmt.addEventListener("change", function () {
-        BV.workspace.setPos(t, { id: pos.id, gp: 1, field: "comment",
-          value: cmt.value === (pos.comment || "") ? null : cmt.value });
+    /* value edits key on pos.id - the record's ORIGINAL number - so a point
+       renumbered in the table still edits the right /POS record */
+    (pos.groups || []).forEach(function (g) {
+      if ((pos.groups || []).length > 1) {
+        pc.appendChild(BV.el("div", { class: "dim",
+          style: "margin-left:.4rem;font-size:.72rem" }, "gp" + g.gp));
+      }
+      var grid = BV.el("div", { class: "edpos-grid" });
+      if (g.kind === "joint") {
+        (g.joints || []).forEach(function (jv, ji) {
+          grid.appendChild(field(pos.id, g.gp, "j" + (ji + 1), jv,
+            g.masked && jv === null, isNum));
+        });
+      } else {
+        ["x", "y", "z", "w", "p", "r"].forEach(function (ax) {
+          grid.appendChild(field(pos.id, g.gp, ax, g[ax],
+            g.masked && (g[ax] === null || g[ax] === undefined), isNum));
+        });
+      }
+      grid.appendChild(field(pos.id, g.gp, "uf", g.uf, false, isUfUt));
+      grid.appendChild(field(pos.id, g.gp, "ut", g.ut, false, isUfUt));
+      var cfg = BV.el("div", { class: "cell", style: "grid-column:1/-1" });
+      cfg.appendChild(BV.el("span", null, "cfg"));
+      var cin = BV.el("input", { type: "text" });
+      var cfe = BV.workspace.getPos(t, pos.id, g.gp, "config");
+      cin.value = cfe !== null ? cfe : (g.config || "");
+      cin.addEventListener("change", function () {
+        if (cin.value.indexOf("'") >= 0) { cin.classList.add("err"); return; }
+        cin.classList.remove("err");
+        BV.workspace.setPos(t, { id: pos.id, gp: g.gp, field: "config",
+          value: cin.value === (g.config || "") ? null : cin.value });
         updateCounts();
       });
-      head.appendChild(cmt);
-      pc.appendChild(head);
-      (pos.groups || []).forEach(function (g) {
-        if ((pos.groups || []).length > 1) {
-          pc.appendChild(BV.el("div", { class: "dim",
-            style: "margin-left:.4rem;font-size:.72rem" }, "gp" + g.gp));
-        }
-        var grid = BV.el("div", { class: "edpos-grid" });
-        if (g.kind === "joint") {
-          (g.joints || []).forEach(function (jv, ji) {
-            grid.appendChild(field(pos.id, g.gp, "j" + (ji + 1), jv,
-              g.masked && jv === null, isNum));
-          });
-        } else {
-          ["x", "y", "z", "w", "p", "r"].forEach(function (ax) {
-            grid.appendChild(field(pos.id, g.gp, ax, g[ax],
-              g.masked && (g[ax] === null || g[ax] === undefined), isNum));
-          });
-        }
-        grid.appendChild(field(pos.id, g.gp, "uf", g.uf, false, isUfUt));
-        grid.appendChild(field(pos.id, g.gp, "ut", g.ut, false, isUfUt));
-        var cfg = BV.el("div", { class: "cell", style: "grid-column:1/-1" });
-        cfg.appendChild(BV.el("span", null, "cfg"));
-        var cin = BV.el("input", { type: "text" });
-        var cfe = BV.workspace.getPos(t, pos.id, g.gp, "config");
-        cin.value = cfe !== null ? cfe : (g.config || "");
-        cin.addEventListener("change", function () {
-          if (cin.value.indexOf("'") >= 0) { cin.classList.add("err"); return; }
-          cin.classList.remove("err");
-          BV.workspace.setPos(t, { id: pos.id, gp: g.gp, field: "config",
-            value: cin.value === (g.config || "") ? null : cin.value });
-          updateCounts();
-        });
-        cfg.appendChild(cin);
-        grid.appendChild(cfg);
-        pc.appendChild(grid);
-      });
+      cfg.appendChild(cin);
+      grid.appendChild(cfg);
+      pc.appendChild(grid);
     });
-    return pc;
   }
+
+  /* ---- committing points typed on a line ----
+     A line is committed when the caret LEAVES it: only then is "P[3] became
+     P[8]" a decision rather than a keystroke on the way to P[38] - folding
+     each keystroke in would rename the real P[3] to P[3], then P[38]... */
+  var caretAt = { k: null, line: null };
+  function commitEntry(e) {
+    if (!e) return;
+    var ed = editors[keyOf(e)];
+    var nt = BV.workspace.commitPoints(e);
+    if (nt !== null && ed) ed.applyText(nt);
+    else if (ed) ed.touchMeta();
+    refreshDetails(e);
+  }
+  /* before anything reads the working set whole (export, save, review) */
+  function commitAll() {
+    BV.workspace.entries().forEach(function (e) {
+      if (BV.workspace.peek(e)) commitEntry(e);
+    });
+  }
+  document.addEventListener("selectionchange", function () {
+    if (location.hash.split("/")[0] !== "#edit") return;
+    var hit = null, line = null;
+    Object.keys(editors).some(function (k) {
+      var ln = editors[k].caretLine();
+      if (ln === null) return false;
+      hit = k;
+      line = ln;
+      return true;
+    });
+    if (caretAt.k && (caretAt.k !== hit || caretAt.line !== line)) {
+      commitEntry(BV.workspace.byId(caretAt.k));
+    }
+    caretAt = { k: hit, line: line };
+  });
 
   /* ------------------------------------------------------------------ *
    * find / replace
@@ -2416,14 +2753,25 @@
     return String(v);
   }
 
-  function posChangeRows(buf) {
+  function posChangeRows(buf, e) {
     var keys = Object.keys((buf && buf.posEdits) || {});
     keys.sort();
-    return keys.map(function (k) {
+    var rows = keys.map(function (k) {
       var ed = buf.posEdits[k];
       return { what: "P[" + ed.id + "] gp" + ed.gp + " " + ed.field,
                a: posOriginal(buf, ed), b: String(ed.value) };
     });
+    /* the point table: renumbered and re-commented records (named by the
+       number they carry in the original) */
+    BV.workspace.pointChanges(e).forEach(function (p) {
+      if (p.id !== p.from) {
+        rows.push({ what: "P[" + p.from + "] number", a: "P[" + p.from + "]", b: "P[" + p.id + "]" });
+      }
+      if (p.comment !== p.was) {
+        rows.push({ what: "P[" + p.from + "] comment", a: p.was || "—", b: p.comment || "—" });
+      }
+    });
+    return rows;
   }
 
   var CHANGE_COLS = [
@@ -2442,7 +2790,7 @@
     var rows = [];
     if (renamed) rows.push({ what: "program name", a: stemOf(e.name), b: e.saveAs });
     var attrRows = buf ? attrChangeRows(buf) : [];
-    var posRows = buf ? posChangeRows(buf) : [];
+    var posRows = buf ? posChangeRows(buf, e) : [];
     rows = rows.concat(attrRows, posRows);
 
     var bodyChanged = bodyDiff &&
@@ -2468,7 +2816,8 @@
     if (rows.length) sect.appendChild(BV.table(CHANGE_COLS, rows));
 
     if (bodyChanged) {
-      var pd2 = BV.pdiffView(sect, { heads: ["original (backup)", "edited"], data: bodyDiff });
+      var pd2 = BV.pdiffView(sect, { heads: ["original (" + originWord(e.root, true) + ")", "edited"],
+                                     data: bodyDiff });
       var pills = BV.el("span", { class: "pills" });
       pills.appendChild(pd2.stats);
       var prev = BV.el("button", { class: "btn", title: "previous difference" }, "↑");
@@ -2489,7 +2838,7 @@
       changed = true;
     } else if (!changed) {
       sect.appendChild(BV.el("div", { class: "dim", style: "font-size:.8rem" },
-        "no changes — matches the backup"));
+        "no changes — matches " + BV.esc(originWord(e.root, false))));
     }
     return { el: sect, changed: changed };
   }
@@ -2508,13 +2857,17 @@
     m.el.querySelector("h2").appendChild(sumEl);   /* the summary rides the title row */
 
     /* a draft restored from settings has base=null and is unsaved by
-       definition - seed pristine first so "original" is real, never a guess */
+       definition - seed pristine first so "original" is real, never a guess;
+       and learn what each source IS, so "original" is named honestly */
+    var roots = [];
+    list.forEach(function (e) { if (roots.indexOf(e.root) < 0) roots.push(e.root); });
     Promise.all(list.map(function (e) {
       var b = BV.workspace.peek(e);
       return b && b.base === null
         ? BV.workspace.buffer(e).catch(function () { return null; })
         : Promise.resolve(null);
-    })).then(function () {
+    }).concat([BV.workspace.fetchSources(roots)])).then(function () {
+      commitAll();          /* a point renamed on a line the caret never left */
       return Promise.all(list.map(function (e) {
         var b = BV.workspace.peek(e);
         if (b && b.base !== null && b.text !== b.base) {
@@ -2567,9 +2920,122 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * save: the edit history
+   *
+   * Records the workspace's unsaved sources into their robots' HISTORY in
+   * the library (ws_record -> edits.py): one new "edited" entry per source,
+   * beside that robot's backups, never inside one. Every changed program of
+   * such a source goes in - an entry is complete against its backup, so one
+   * folder always holds everything that differs. A source that cannot keep
+   * history (an import, a folder outside the library) is shown with its
+   * reason BEFORE anything is tried, and still exports as before.
+   * ------------------------------------------------------------------ */
+  function noteInput() {
+    return BV.el("input", { type: "text", class: "ws-note", spellcheck: "false",
+      maxlength: "400",
+      placeholder: "note for the history (optional) — what changed and why" });
+  }
+
+  function showSave() {
+    settle().then(openSave);
+  }
+
+  function openSave() {
+    var roots = BV.workspace.unsavedRoots();
+    if (!roots.length) { BV.toast("nothing new to save"); return; }
+    BV.api.call("ws_source_info", roots).then(function (info) {
+      var body = BV.el("div", { class: "ws-save" });
+      var ok = roots.filter(function (r) { return info[r] && info[r].recordable; });
+      body.appendChild(BV.el("div", { class: "dim", style: "font-size:.8rem;margin-bottom:.5rem" },
+        "each robot gets an <b>edited</b> entry in its history, beside its backups — " +
+        "nothing is written to a robot or into a backup"));
+      roots.forEach(function (r) {
+        var si = info[r] || {};
+        var n = BV.workspace.edits([r]).length;
+        var row = BV.el("div", { class: "ws-save-row" + (si.recordable ? "" : " off") });
+        row.innerHTML = '<span class="nm">' + BV.esc(labelFor(r)) + "</span>" +
+          '<span class="n">' + n + " program" + (n === 1 ? "" : "s") + "</span>" +
+          '<span class="why">' + BV.esc(si.recordable ? "→ its history"
+                                                        : (si.why || "cannot be saved")) + "</span>";
+        body.appendChild(row);
+      });
+      var note = noteInput();
+      if (ok.length) body.appendChild(note);
+      var acts = BV.el("div", { style: "display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem" });
+      var cancel = BV.el("button", { class: "btn" }, "cancel");
+      var go = BV.el("button", { class: "btn primary" }, "save");
+      go.disabled = !ok.length;
+      acts.appendChild(cancel);
+      acts.appendChild(go);
+      body.appendChild(acts);
+      var m = BV.modal("save to history", body, {
+        onKey: function (e) {
+          if (e.key === "Enter") { submit(); return true; }
+          return false;
+        },
+      });
+      function submit() {
+        if (go.disabled) return;
+        m.close(true);
+        doSave(ok, note.value);
+      }
+      cancel.addEventListener("click", function () { m.close(true); });
+      go.addEventListener("click", submit);
+      if (ok.length) setTimeout(function () { try { note.focus(); } catch (x) {} }, 0);
+    }).catch(function (e) { BV.toast("save failed: " + (e.message || e), 4500); });
+  }
+
+  /* record these roots; stamps clean exactly the entries whose source was
+     saved (the backend echoes our own spelling of each root) */
+  function doSave(roots, note) {
+    var payload = BV.workspace.edits(roots);
+    if (!payload.length) { BV.toast("nothing differs from its source"); return Promise.resolve(null); }
+    return BV.api.call("ws_record", payload, note || "").then(function (res) {
+      var done = [];
+      (res.recorded || []).forEach(function (r) { done = done.concat(r.roots || []); });
+      /* "already in the history" means it IS saved - clean it too */
+      (res.skipped || []).forEach(function (s) {
+        if (/already in the history/.test(s.reason || "")) done = done.concat(s.roots || []);
+      });
+      if (done.length) BV.workspace.markSaved(done);
+      afterChange();
+      refreshDirtyMarks();
+      BV.toast(historySummary(res), 4500);
+      return res;
+    }).catch(function (e) {
+      BV.toast("save failed: " + (e.message || e), 4500);
+      return null;
+    });
+  }
+
+  function historySummary(res) {
+    var rec = (res && res.recorded) || [], skip = (res && res.skipped) || [];
+    var parts = [];
+    if (rec.length) {
+      parts.push("saved to history: " + rec.map(function (r) {
+        return r.robot + " (" + r.programs.length + " program" +
+          (r.programs.length === 1 ? "" : "s") + ")";
+      }).join(", "));
+    }
+    skip.forEach(function (s) { parts.push("not saved: " + s.label + " — " + s.reason); });
+    return parts.join(" · ") || "nothing saved";
+  }
+
+  /* ------------------------------------------------------------------ *
    * export
    * ------------------------------------------------------------------ */
+  /* before anything reads the working set WHOLE: every restored draft
+     re-read from its source (until then edits() cannot see its changes),
+     and every line's typed point edits folded into the point tables */
+  function settle() {
+    return BV.workspace.ensureSeeded().then(function () { commitAll(); });
+  }
+
   function showExport() {
+    settle().then(openExport);
+  }
+
+  function openExport() {
     var edits = BV.workspace.edits();
     if (!edits.length) { BV.toast("no edits to export"); return; }
     var body = BV.el("div");
@@ -2582,10 +3048,31 @@
         BV.esc(labelFor(root)) + "/</div>";
       byRoot[root].forEach(function (e) {
         html += '<div style="padding-left:1.2rem;font-family:var(--font-mono);font-size:.82rem">' +
-          BV.esc(e.file.split("/").pop()) + "</div>";
+          BV.esc((e.save_as ? e.save_as + ".LS" : e.file.split("/").pop())) + "</div>";
       });
     });
     body.innerHTML = html;
+    /* autosave: the export also keeps these edits in each robot's history,
+       so a program put on a stick can be found and edited again later
+       (remembered; on unless turned off) */
+    var s = BV.state.settings || {};
+    var auto = BV.el("label", { class: "ws-autosave",
+      title: "also keep these edits in each robot's history in the library - an " +
+             "\"edited\" entry beside its backups (imported programs have no robot " +
+             "history and simply export)" });
+    var cb = BV.el("input", { type: "checkbox", class: "lf-check" });
+    cb.checked = s.ws_autosave !== false;
+    auto.appendChild(cb);
+    auto.appendChild(BV.el("span", null, "autosave"));
+    body.appendChild(auto);
+    var note = noteInput();
+    note.style.display = cb.checked ? "" : "none";
+    body.appendChild(note);
+    cb.addEventListener("change", function () {
+      note.style.display = cb.checked ? "" : "none";
+      if (BV.state.settings) BV.state.settings.ws_autosave = cb.checked;
+      BV.api.call("set_setting", "ws_autosave", cb.checked).catch(function () {});
+    });
     var acts = BV.el("div",
       { style: "display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem" });
     var cancel = BV.el("button", { class: "btn" }, "cancel");
@@ -2596,28 +3083,57 @@
     var m = BV.modal("export edited programs", body);
     cancel.addEventListener("click", function () { m.close(true); });
     go.addEventListener("click", function () {
+      var keep = cb.checked, noteText = note.value;
       m.close(true);
       BV.api.call("pick_export_folder").then(function (dest) {
         if (!dest) return;
         return BV.api.call("ws_export", edits, dest).then(function (res) {
-          BV.workspace.markSaved();
-          afterChange();
-          refreshDirtyMarks();
-          showExported(res);
+          /* the files are on the stick; the history is a second, separate
+             write - its failure is reported, never allowed to undo the export */
+          var hist = keep
+            ? BV.api.call("ws_record", edits, noteText).catch(function (e) {
+                return { error: e.message || String(e) };
+              })
+            : Promise.resolve(null);
+          return hist.then(function (rec) {
+            BV.workspace.markSaved();
+            afterChange();
+            refreshDirtyMarks();
+            showExported(res, rec);
+          });
         });
       }).catch(function (e) { BV.toast("export failed: " + (e.message || e), 4500); });
     });
   }
 
-  function showExported(res) {
+  function showExported(res, rec) {
     var body = BV.el("div");
-    body.innerHTML = "<p>exported <b>" + res.count + "</b> file" +
+    var replaced = res.replaced || [];
+    var html = "<p>exported <b>" + res.count + "</b> file" +
       (res.count === 1 ? "" : "s") + " to</p>" +
       '<p style="font-family:var(--font-mono);font-size:.8rem;word-break:break-all">' +
       BV.esc(res.dest) + "</p>" +
       '<ul class="dim" style="margin:.3rem 0 0 1.1rem;font-size:.82rem">' +
-      (res.files || []).map(function (f) { return "<li>" + BV.esc(f) + "</li>"; }).join("") +
+      (res.files || []).map(function (f) {
+        return "<li>" + BV.esc(f) + (replaced.indexOf(f) >= 0
+          ? ' <span class="pill warn" title="a file of this name was already there and was replaced">replaced</span>'
+          : "") + "</li>";
+      }).join("") +
       "</ul>";
+    /* what autosave did - said per robot, including what it did NOT keep */
+    if (rec && rec.error) {
+      html += '<p class="ws-hist err">not saved to history: ' + BV.esc(rec.error) + "</p>";
+    } else if (rec) {
+      (rec.recorded || []).forEach(function (r) {
+        html += '<p class="ws-hist">saved to history: <b>' + BV.esc(r.robot) + "</b> · " +
+          r.programs.length + " program" + (r.programs.length === 1 ? "" : "s") + "</p>";
+      });
+      (rec.skipped || []).forEach(function (sk) {
+        html += '<p class="ws-hist dim">not in history: ' + BV.esc(sk.label) + " — " +
+          BV.esc(sk.reason) + "</p>";
+      });
+    }
+    body.innerHTML = html;
     var acts = BV.el("div",
       { style: "display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem" });
     var reveal = BV.el("button", { class: "btn" }, "reveal in explorer");
@@ -2656,6 +3172,13 @@
       if (!st.railOpen) { st.railOpen = true; persistPanels(); renderShell(); }
       st.railTab = "find";
       renderRail(sel || undefined);
+      return;
+    }
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === "s" || e.key === "S")) {
+      /* save to history - and swallow the browser's own "save page as" */
+      e.preventDefault();
+      e.stopPropagation();
+      showSave();
       return;
     }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === "w" || e.key === "W")) {
@@ -2716,6 +3239,11 @@
     if (location.hash === "#edit") BV.route();
     else location.hash = "#edit";
   };
+
+  /* files or a folder dropped anywhere on the workspace import like the
+     import… button (home.js's drop dispatcher routes by screen) */
+  BV.dropHandlers = BV.dropHandlers || {};
+  BV.dropHandlers["#edit"] = importPaths;
 
   BV.tabs = BV.tabs || [];
   BV.tabs.push({ id: "edit", label: "edit", render: render,

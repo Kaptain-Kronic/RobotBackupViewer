@@ -12,6 +12,10 @@
 - Nothing heavy is parsed at open; each tab's data is built lazily on first
   request and cached for the life of the session (per-key locks so two
   concurrent JS calls parse once).
+- An EDIT SET (edits.py) opens as its base backup with the set's programs
+  swapped in: the index walks the base, then every carried program shadows
+  each base file of the same name. The manifest says so (`edit`), so no
+  screen can present an edited copy as a pulled backup.
 """
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Callable
 
+from . import edits
 from .ftpbackup import long_path
 from .parsers import TAB_REQUIREMENTS, cvx_image, cvx_models, cvx_program
 from .parsers.common import read_text
@@ -100,7 +105,8 @@ def _entry_is_dir(e) -> bool:
 
 
 def find_backup_roots(parent: Path, max_depth: int = 7, cap: int = 5000,
-                      stats: dict | None = None, on_root=None) -> list[Path]:
+                      stats: dict | None = None, on_root=None,
+                      edit_dirs: list | None = None) -> list[Path]:
     """Every backup root at or beneath `parent`. A folder that looks_like_backup
     is a root and is NOT descended into (its dated <date>/<time> subfolders are
     snapshots of the same backup, not separate ones). Handles a per-line Latest/
@@ -109,12 +115,18 @@ def find_backup_roots(parent: Path, max_depth: int = 7, cap: int = 5000,
     when a bound trips, stats["truncated"] is set so callers can SAY SO instead
     of silently listing a partial library (each dated snapshot counts as one
     root, so a plant-scale tree runs to thousands). `on_root(count)`, when
-    given, is called as roots are found (feeds the library-scan progress)."""
+    given, is called as roots are found (feeds the library-scan progress).
+
+    A robot's reserved `_edits` folder is never descended - an edited copy is
+    not a backup (edits.py). `edit_dirs`, when given, collects every `_edits`
+    folder passed over: the library scan's zero-cost way to learn which robots
+    carry an edit history. An edit set handed in AS `parent` is no root
+    either (a dropped one must not import as a backup)."""
     parent = Path(parent)
     if not parent.is_dir():
         return []
     if looks_like_backup(parent):
-        return [parent]
+        return [] if edits.is_edit_set(parent) else [parent]
     roots: list[Path] = []
     stack = [(parent, 0)]
     while stack and len(roots) < cap:
@@ -131,6 +143,10 @@ def find_backup_roots(parent: Path, max_depth: int = 7, cap: int = 5000,
                 break
             if c.name.endswith((".__part", ".__tmp")) or c.name.lower() == "_staged":
                 continue    # move residue / cleanup staging area (also guards the cap)
+            if c.name.lower() == edits.EDITS_NAME:
+                if edit_dirs is not None:
+                    edit_dirs.append(c)
+                continue    # edited copies: never backups (edits.py)
             if looks_like_backup(c):
                 roots.append(c)
                 if on_root:
@@ -158,24 +174,42 @@ class BackupSession:
         # self.root stays as given - it is the display path (manifest) and the
         # compare cache key; every Path the session hands out carries the
         # prefix, so downstream stat/open work at any depth.
-        self._walk_root = Path(long_path(os.path.abspath(self.root)))
-        if not self._walk_root.is_dir():
+        own = Path(long_path(os.path.abspath(self.root)))
+        if not own.is_dir():
             raise NotADirectoryError(str(root))
+
+        # An edit set indexes its BASE backup, then layers its programs over
+        # it (see _layer_edit). A set whose base is gone indexes its own
+        # programs alone - the manifest's edit.base_missing says so.
+        self.edit = edits.info(self.root)
+        self.edited_names: set[str] = set()          # UPPER basenames the set carries
+        self._rel_override: dict[str, str] = {}      # str(path) -> rel for layered files
+        base = None
+        if self.edit is not None and not self.edit["base_missing"]:
+            base = Path(long_path(os.path.abspath(self.edit["base"])))
+        self._walk_root = base if base is not None else own
 
         self.files: dict[str, Path] = {}             # UPPER posix relpath -> Path
         self.by_name: dict[str, list[Path]] = {}     # UPPER basename -> priority-sorted
         self.truncated_scan = False
-        for p in sorted(self._walk_root.rglob("*")):
-            if not p.is_file():
-                continue
-            if len(self.files) >= MAX_SCAN_FILES:
-                self.truncated_scan = True
-                log.warning("scan capped at %d files under %s", MAX_SCAN_FILES, self.root)
-                break
-            self.files[p.relative_to(self._walk_root).as_posix().upper()] = p
-            self.by_name.setdefault(p.name.upper(), []).append(p)
+        if self.edit is None or base is not None:
+            for p in sorted(self._walk_root.rglob("*")):
+                if not p.is_file():
+                    continue
+                if len(self.files) >= MAX_SCAN_FILES:
+                    self.truncated_scan = True
+                    log.warning("scan capped at %d files under %s", MAX_SCAN_FILES, self.root)
+                    break
+                self.files[p.relative_to(self._walk_root).as_posix().upper()] = p
+                self.by_name.setdefault(p.name.upper(), []).append(p)
         for lst in self.by_name.values():
             lst.sort(key=self._priority)
+        # what KIND of backup this is belongs to the base: a program swapped
+        # in must never change it (shadowing a dump folder's only listing
+        # would otherwise demote "maintenance data" to "MD")
+        self._md_marked = self._has_md_markers()
+        if self.edit is not None:
+            self._layer_edit(own)
 
         self._cache: dict[str, object] = {}
         self._locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
@@ -191,6 +225,20 @@ class BackupSession:
             rel.as_posix().upper(),                        # deterministic tiebreak
         )
 
+    def _layer_edit(self, own: Path) -> None:
+        """Swap an edit set's programs in: each carried file REPLACES every
+        base file of the same name, wherever the base lists it (md_ls/, mdb/,
+        the root) - a controller knows a program by its name, so a second,
+        stale copy left visible in a subfolder would be a second answer to
+        "what is MAIN". A carried file's rel is its bare name."""
+        for key, p in edits.layer_files(own).items():
+            for old in self.by_name.pop(key, []):
+                self.files.pop(self.rel(old).upper(), None)
+            self.by_name[key] = [p]
+            self.files[p.name.upper()] = p
+            self._rel_override[str(p)] = p.name
+            self.edited_names.add(key)
+
     # -- file access ------------------------------------------------------
 
     def find(self, name: str) -> Path | None:
@@ -201,6 +249,9 @@ class BackupSession:
         return hits[0] if hits else None
 
     def rel(self, p: Path) -> str:
+        o = self._rel_override.get(str(p))
+        if o is not None:
+            return o
         return p.relative_to(self._walk_root).as_posix()
 
     def text(self, name: str) -> str | None:
@@ -405,17 +456,23 @@ class BackupSession:
 
     # -- backup type ----------------------------------------------------------
 
+    def _has_md_markers(self) -> bool:
+        """A maintenance-data dump: the backup root itself, or any folder in
+        the index, is one of the dump dirs. Judged on the walked tree (for an
+        edited copy, its base) before any program is layered in."""
+        markers = {"mnt_data", "md_ls", "mdb"}
+        return self._walk_root.name.lower() in markers or any(
+            part.lower() in markers
+            for key in self.files
+            for part in key.split("/")[:-1]
+        )
+
     def _detect_type(self) -> str:
         if self._is_keyence():
             return "keyence camera"
         if self._is_matrox():
             return "matrox camera"
-        markers = {"mnt_data", "md_ls", "mdb"}
-        if self.root.name.lower() in markers or any(
-            part.lower() in markers
-            for key in self.files
-            for part in key.split("/")[:-1]
-        ):
+        if self._md_marked:
             return "maintenance data"
         if self.program_files:
             return "MD"
@@ -488,4 +545,7 @@ class BackupSession:
             # magnet end-effector: detected by its MAG*.PC KAREL programs (cheap,
             # gates the overview/mhvalves magnet sections; full config via get_magnet)
             "magnet": any(stem.startswith("MAG") for stem in self.karel_programs),
+            # an edited copy, never a pulled backup: every screen that shows
+            # this session reads this to say so (None for a real backup)
+            "edit": self.edit,
         }

@@ -23,7 +23,7 @@ batch lands, or with `--check` to hear about drift).
 > When per-subsystem docs land, they supersede this file for their own area. This
 > map's remaining job is breadth: what exists, and where.
 
-**Scope.** 303 files / ~102,190 lines. Covers everything in the working tree except: the
+**Scope.** 308 files / ~105,835 lines. Covers everything in the working tree except: the
 **Scope.** 265 files / ~78,187 lines. Covers everything in the working tree except: the
 **Scope.** 270 files / ~81,013 lines. Covers everything in the working tree except: the
 `.git` internals, build outputs (`dist/`, `build/`, `__pycache__/`), the private
@@ -45,27 +45,27 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 |---|---|---|---|---|
 | `.gitignore` | 21 | ignore rules for pycache/build/dist plus the local-only sample backup, real ip list and diag folders | build/config | active |
 | `build_exe.log` | 105 | pyinstaller transcript of one successful onefile build on store python 3.13 with pyinstaller 6.20 *(untracked, local-only)* | build/config | generated |
-| `CHANGELOG.md` | 2039 | prose changelog newest-first: a large unreleased section over v1.4 back to v0.1, feature by feature | docs | active |
-| `CLAUDE.md` | 280 | the build contract: locked stack, layer map, composition/honesty rules and the plant-identifier firewall | docs | active |
+| `CHANGELOG.md` | 2094 | prose changelog newest-first: a large unreleased section over v1.4 back to v0.1, feature by feature | docs | active |
+| `CLAUDE.md` | 290 | the build contract: locked stack, layer map, composition/honesty rules and the plant-identifier firewall | docs | active |
 | `CVX_FTP_LAYOUT.md` | 108 | field notes on the cv-x ftp tree and simulator workspace layout, and what env.dat cannot prove | docs | active |
 | `LICENSE` | 620 | verbatim gnu gpl v3 license text, the license the readme points at | docs | vendored |
 | `pyproject.toml` | 31 | project metadata (v1.4, pywebview), the pytest pythonpath=src a fresh clone needs to collect tests, and the `probe` marker + `addopts` that keep the default run fast | build/config | active |
 | `README.md` | 257 | public readme: feature tour, tab-to-source-file table, run/package/test commands, theme json shape | docs | active |
-| `ROADMAP.md` | 611 | lane-claiming roadmap: shipped/building/decided/open items per subsystem, plus the 2.0 editing principles | docs | active |
+| `ROADMAP.md` | 658 | lane-claiming roadmap: shipped/building/decided/open items per subsystem, plus the 2.0 editing principles | docs | active |
 | `run.py` | 10 | dev launcher and pyinstaller entry script: puts src on sys.path, calls backupviewer.app.main | build/config | active |
 | `run_libraryimporter.py` | 10 | dev launcher and pyinstaller entry script for the companion libraryimporter app | LibraryImporter | active |
-| `docs/INVENTORY.md` | 678 | this file: dated file-level map of the repo plus the findings from the phase-1 documentation pass, with resolved items marked inline | docs | active |
+| `docs/INVENTORY.md` | 685 | this file: dated file-level map of the repo plus the findings from the phase-1 documentation pass, with resolved items marked inline | docs | active |
 | `docs/proposals/home-split.md` | 284 | investigation of tabs/home.js (2,277 lines) by responsibility, where the real seams are, what must become shared components first, and a phased sequence — no code changed | docs | active |
 | `docs/subsystems/3d-viewer.md` | 773 | subsystem doc #3 (the 3D viewer): the pendant-proven FK solve and its JS twin, the 228-type table's validated-vs-not honesty, flange residuals re-measured on the pins, the zone degradation ladder, and the unprobed-viewport gap said plainly | docs | active |
 | `docs/subsystems/backup-capture.md` | 839 | subsystem doc #2 (the backup/discovery jobs + shared plumbing): transport ground truth tagged live-run-vs-assumed, the gentle-with-equipment invariants, a dedicated failure-modes section, and the batch-flow coverage gap said plainly | docs | active |
-| `docs/subsystems/parsing.md` | 650 | subsystem doc #1 (parsers/ + session.py): ground truth marked verified-vs-assumed per fact, cross-file invariants, paid-for traps, honest coverage gaps — and the template later subsystem docs follow | docs | active |
+| `docs/subsystems/parsing.md` | 678 | subsystem doc #1 (parsers/ + session.py): ground truth marked verified-vs-assumed per fact, cross-file invariants, paid-for traps, honest coverage gaps — and the template later subsystem docs follow | docs | active |
 | `docs/subsystems/remote-mobile.md` | 1065 | subsystem doc #4 (CV-X/Matrox remotes + phone view): the reverse-engineered CV-X wire protocol whose reference client is gone, the vendor-reflected mouse enum, the only listening socket's trust posture, and the app's one UAC elevation | docs | active |
 | `packaging/backupviewer.ico` | *75 KB* | multi-resolution app icon embedded in the exe and inherited by the pywebview window | build/config | active |
 | `packaging/backupviewer.spec` | 58 | pyinstaller onefile spec: bundles web/ and cvx_handshake/, edgechromium hidden imports, excludes paramiko | build/config | active |
 | `packaging/libraryimporter.spec` | 41 | pyinstaller onefile spec for libraryimporter.exe, bundling src/libraryimporter/web, no icon | build/config | active |
 | `src/backupviewer/__init__.py` | 1 | package marker holding the single source of the app version string (1.4) | shared/infra | active |
 | `src/backupviewer/__main__.py` | 6 | python -m backupviewer entry point delegating to app.main | shared/infra | active |
-| `src/backupviewer/api.py` | 5347 | the pywebview bridge class: 131 @_endpoint methods returning {ok,data} envelopes across every feature area | shared/infra | active |
+| `src/backupviewer/api.py` | 5631 | the pywebview bridge class: 131 @_endpoint methods returning {ok,data} envelopes across every feature area | shared/infra | active |
 | `src/backupviewer/app.py` | 288 | window boot: arg parsing, resource_path, pywebview window, the page server's accept-backlog widening (the bundle's twin fix met it in the #20 merge and one stayed), and the one-shot webview2 failure rescue relaunch | shared/infra | active |
 | `src/backupviewer/backuplog.py` | 144 | durable backup-run log in %appdata%: per-run job rows, retry attempt counting, failed-spec list, never a password | backup capture | active |
 | `src/backupviewer/compare.py` | 552 | pure two-backup diff functions: io/registers/frames/payloads/programs rows plus tp-line alignment | compare engine | active |
@@ -74,6 +74,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/cvx_handshake/chan8504_tx.bin` | *0.2 KB* | captured cv-x 8504 video-channel handshake: channel-open, video-service open and the frame-ack prime message | remote/mobile | active |
 | `src/backupviewer/cvx_remote.py` | 612 | cv-x remote-desktop client: handshake replay on 3 sockets, jpeg frame harvest, mouse events, mjpeg server | remote/mobile | active |
 | `src/backupviewer/discover.py` | 1014 | subnet scan job finding fanuc/keyence over ftp and matrox via ethernet/ip, plus adapter list and live name probe | backup capture | active |
+| `src/backupviewer/edits.py` | 700 | edit history + workspace imports: edited copies beside a robot's backups under `_edits/` (layered on one dated backup, `.__part` then marker last, never a backup), the layered-view resolver session and ws_* share, and stick imports copied into appdata | library | active |
 | `src/backupviewer/ftpbackup.py` | 656 | ftp backup engine: gentle md: pull, dated+latest tree, .part/complete-marker crash safety, shared job base | backup capture | active |
 | `src/backupviewer/httpbackup.py` | 440 | http backup engine for global-5 (r-50ia) whose user management blocks anonymous ftp: index-page md: enumeration + no-login /md/ pull, per-file stall tolerance with a dead-connection breaker, and the ftp-vs-http auto-detect dispatcher | backup capture | active |
 | `src/backupviewer/healthscan.py` | 1230 | fleet health-scan engine: 17-check registry, lazy per-robot parse context, threaded job, fleet-wide verdict passes | flag scanning | active |
@@ -81,7 +82,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/keyencebackup.py` | 359 | cv-x camera backup job over anonymous ftp, plus pre-flight probe, read-only diagnose and self-naming | cameras | active |
 | `src/backupviewer/kinematics_builtin.py` | 247 | built-in kinematics table: one chain (joint placements + faceplate) per fanuc robot type, some validated | 3D viewer | active |
 | `src/backupviewer/libimport.py` | 438 | drop-import engine: scan a dropped tree into per-robot drafts (dated/bare/Latest shapes), copy-in via .__part staging with long paths and duplicate/conflict rules, source never touched | library | active |
-| `src/backupviewer/library.py` | 2586 | persistent robot library in %appdata%: folder-tree-as-truth scan, robot.json sidecars, rename/merge/relocate | library | active |
+| `src/backupviewer/library.py` | 2651 | persistent robot library in %appdata%: folder-tree-as-truth scan, robot.json sidecars, rename/merge/relocate, each robot's edit history (`edits[]`) and the cleanup shield on a backup an edit is layered on | library | active |
 | `src/backupviewer/modeldb.py` | 151 | robot-kinematics registry merging the built-in table under roboguide .def imports, with strict type matching | 3D viewer | active |
 | `src/backupviewer/mtxbackup.py` | 734 | matrox camera backup job over smb: wnet+credential login, da tree and newest images copy, probe and naming | cameras | active |
 | `src/backupviewer/netlink.py` | 330 | windows ip-helper bindings via ctypes: adapter link state + gateway, the arp neighbour table, one-shot SendARP | backup capture | active |
@@ -100,7 +101,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/parsers/gmwizlog.py` | 83 | parses the setup-wizard log GMWIZLOG.DT into header fields plus ordered q&a / event / failure entries | backup parsing | active |
 | `src/backupviewer/parsers/io_dg.py` | 179 | parses IOCONFIG.DG definitions and IOSTATE.DG states and merges them into per-type tables with rack/slot/port | backup parsing | active |
 | `src/backupviewer/parsers/kinematics.py` | 414 | forward kinematics over a parsed .def chain: joint frames, faceplate pose and flange-offset measurement | 3D viewer | active |
-| `src/backupviewer/parsers/ls_edit.py` | 345 | byte-faithful .LS edit engine: split/emit body records, splice /ATTR and /POS values, latin-1 round-trip | program editor | active |
+| `src/backupviewer/parsers/ls_edit.py` | 429 | byte-faithful .LS edit engine: split/emit body records, splice /ATTR and /POS values, renumber /POS records (apply_point_map), latin-1 round-trip | program editor | active |
 | `src/backupviewer/parsers/ls_motion.py` | 282 | reads the /MN instruction stream as moves: type J/L/C/A, destination (P/PR/anon/indirect), speed with its unit, FINE/CNT termination, option tokens, and how honestly a duration is known | backup parsing | active |
 | `src/backupviewer/parsers/ls_program.py` | 263 | parses a .LS tp program: /PROG and /ATTR header, body lines, /POS points and lbl/jmp label cross-reference | backup parsing | active |
 | `src/backupviewer/parsers/macros.py` | 44 | parses $MACROTABLE from SYSMACRO.VA into the macro list, a fallback for SUMMARY.DG's friendlier macro section | backup parsing | active |
@@ -121,16 +122,16 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/qr.py` | 264 | hand-rolled qr encoder (byte mode, ec level l, versions 1-5) returning a 0/1 module matrix | remote/mobile | active |
 | `src/backupviewer/screengrab.py` | 159 | windows bitblt capture of a named window's client area, dpi-aware, encoded to png with ctypes+zlib | remote/mobile | active |
 | `src/backupviewer/search.py` | 134 | backup-wide search: type[n] signal queries vs free text across programs, io, registers, frames, macros, filenames | backup parsing | active |
-| `src/backupviewer/session.py` | 491 | BackupSession: recursive case-insensitive file index, lazy parse cache, ls/karel classify, backup-type sniff | backup parsing | active |
+| `src/backupviewer/session.py` | 551 | BackupSession: recursive case-insensitive file index, lazy parse cache, ls/karel classify, backup-type sniff; opens an edited copy as its base backup with the carried programs layered in | backup parsing | active |
 | `src/backupviewer/settings.py` | 103 | settings.json under %appdata% with atomic locked writes, plus app_dir, library_root, sim_root and logging setup | shared/infra | active |
 | `src/backupviewer/updatecheck.py` | 109 | github releases/latest check with version compare and a policy that only lets the frozen exe auto-check | shared/infra | active |
-| `src/backupviewer/web/css/base.css` | 569 | root css: theme variable contract (--bg/--accent/--edge/--panel), app shell layout, chrome bars, bgfx layers | theming | active |
-| `src/backupviewer/web/css/components.css` | 2929 | the app's single component stylesheet: cards, tables, pills, modals, plus per-tab styles for every subsystem | theming | active |
+| `src/backupviewer/web/css/base.css` | 571 | root css: theme variable contract (--bg/--accent/--edge/--panel), app shell layout, chrome bars, bgfx layers | theming | active |
+| `src/backupviewer/web/css/components.css` | 2984 | the app's single component stylesheet: cards, tables, pills, modals, plus per-tab styles for every subsystem | theming | active |
 | `src/backupviewer/web/fonts/Orbitron-VariableFont_wght.ttf` | *38 KB* | bundled orbitron variable font, loaded by base.css @font-face and offered as the 'rog' ui font in settings | theming | vendored |
-| `src/backupviewer/web/index.html` | 169 | the single page: the two chrome rows (topbar with the screens button, per-screen toolbar), #view, jobstrip, statusbar, the ordered script list, and the inline boot-loss recorder (window.BV_LOST) | shared/infra | active |
+| `src/backupviewer/web/index.html` | 170 | the single page: the two chrome rows (topbar with the screens button, per-screen toolbar), #view, jobstrip, statusbar, the ordered script list, and the inline boot-loss recorder (window.BV_LOST) | shared/infra | active |
 | `src/backupviewer/web/js/api.js` | 161 | promise wrapper over the pywebview bridge: {ok,data} envelope, solo/cvx-window sid injection, slow-call dedupe | shared/infra | active |
 | `src/backupviewer/web/js/bgfx.js` | 2088 | canvas/css background-effects engine: 18 themed looks (16 canvas) with global and per-effect sliders | theming | active |
-| `src/backupviewer/web/js/components/backuptabs.js` | 351 | BV.session plus the #sessionbar browser-style backup tab strip: switch, close, reorder, pop out, tear off; the active tab is the breadcrumb hosting the screens menu | shared/infra | active |
+| `src/backupviewer/web/js/components/backuptabs.js` | 362 | BV.session plus the #sessionbar browser-style backup tab strip: switch, close, reorder, pop out, tear off; the active tab is the breadcrumb hosting the screens menu | shared/infra | active |
 | `src/backupviewer/web/js/components/builders.js` | 84 | BV.kv / BV.card / BV.hero: dom builders for key-value lists, the card shell and the identity hero line | shared/infra | active |
 | `src/backupviewer/web/js/components/camfeed.js` | 466 | BV.camFeed: the one beat behind every live camera picture - per-img load lifecycle, honesty notes, retry backoff, the rotating per-beat fetch budget and the shared CV-X tile-lease map, fed by any number of surfaces | cameras | active |
 | `src/backupviewer/web/js/components/checklist.js` | 135 | BV.checklist: the one multiselect controller — shift-click ranges, tri-state group boxes, rebind-safe selection | shared/infra | active |
@@ -141,7 +142,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/components/framecard.js` | 43 | BV.frameCard: the tool/uframe card — title, status pills, subtitle, xyzwpr list and config line | shared/infra | active |
 | `src/backupviewer/web/js/components/icons.js` | 57 | BV.icon: 6 inline stroke-svg glyphs (phone/gear/help/remote/lock/unlock) plus a boot sweep filling [data-icon] holders | shared/infra | active |
 | `src/backupviewer/web/js/components/libtree.js` | 241 | BV.libTree: plant to line to robot grouped collapsible library tree with filter, persisted folds, nested cameras | library | active |
-| `src/backupviewer/web/js/components/lseditor.js` | 518 | BV.lsEditor: single-layer contenteditable TP code editor — own undo stack, caret offsets, alignment gap blocks | program editor | active |
+| `src/backupviewer/web/js/components/lseditor.js` | 555 | BV.lsEditor: single-layer contenteditable TP code editor — own undo stack (optionally carrying caller state beside the text), caret offsets, alignment gap blocks, one-step programmatic edits | program editor | active |
 | `src/backupviewer/web/js/components/multitable.js` | 261 | BV.MultiTable: two VTables driven as one — split halves or paired lists, lockable linked scroll, pane switching, expandable-row options passed through | shared/infra | active |
 | `src/backupviewer/web/js/components/pdiffview.js` | 150 | BV.pdiffView: aligned side-by-side program-line diff renderer with equiv rows, stats pills and prev/next jumps | compare engine | active |
 | `src/backupviewer/web/js/components/pill.js` | 29 | BV.pill plus .node/.map: the rounded status badge as an html string, a live node, or a status-to-variant map | shared/infra | active |
@@ -151,7 +152,8 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/components/photofigure.js` | 121 | the shared photo hero figure: single image or cv-x greyscale/height crossfade pair with the mix slider | cameras | active |
 | `src/backupviewer/web/js/components/search.js` | 57 | BV.searchBox: debounced filter input with the '/' hint, match counter and escape/enter handling | shared/infra | active |
 | `src/backupviewer/web/js/components/segmented.js` | 66 | BV.segmented: the .seg sub-tab pill row, controlled or uncontrolled, with counts and multi-select | shared/infra | active |
-| `src/backupviewer/web/js/components/table.js` | 106 | BV.table: the small static .tbl html table for bounded row sets, kept deliberately out of keyboard nav; optional click-to-expand detail rows | shared/infra | active |
+| `src/backupviewer/web/js/components/table.js` | 106 | BV.table: the small static .tbl html table for bounded row sets, kept deliberately out of keyboard nav; optional click-to-expand detail rows |
+| `src/backupviewer/web/js/components/tppoints.js` | 103 | BV.tpPoints: the P[n:comment] references in an editor body — scan (a `!` line is text), first-use order, rewrite, one-line edit pairing; the live half of point tracking | program editor | active | shared/infra | active |
 | `src/backupviewer/web/js/components/viewcube.js` | 134 | BV.viewCube: the orientation-cube overlay — 26 snap targets (faces/edges/corners) projected from the camera basis, shared by view3d and the camera mesh screen | 3D viewer | active |
 | `src/backupviewer/web/js/components/vsdiff.js` | 107 | BV.vsDiff: highlight-diffs toggle plus row-tint markers and io/register(folded PRs, extended axes)/program/macro field comparators | compare engine | active |
 | `src/backupviewer/web/js/components/vtable.js` | 558 | BV.VTable: the windowed table — sync data or async paging, sort, column resize/autofit, row menu, state persist, measured-height expandable rows | shared/infra | active |
@@ -161,7 +163,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/highlight_tp.js` | 73 | regex tokenizer that wraps FANUC TP program lines in tp-* spans for themed syntax highlighting | shared/infra | active |
 | `src/backupviewer/web/js/jobs.js` | 459 | BV.jobs: 500ms backup-job poller, run-wide progress jobstrip with live details panel, global busy indicator | backup capture | active |
 | `src/backupviewer/web/js/keys.js` | 168 | global keydown map (number-row tabs, ctrl+k/e, j/k, esc, backspace) plus the shortcuts help modal | shared/infra | active |
-| `src/backupviewer/web/js/manage_ui.js` | 1547 | the last-backup report modal: run log with retry-failed, partial-snapshot review, stale list (the tidy actions ride the library's functions… menu now) | library | active |
+| `src/backupviewer/web/js/manage_ui.js` | 1549 | the last-backup report modal: run log with retry-failed, partial-snapshot review, stale list (the tidy actions ride the library's functions… menu now) | library | active |
 | `src/backupviewer/web/js/mtxremote.js` | 286 | matrox remote overlay: sandboxed iframe tabs of the camera's own web ui, window fallback if unframeable | remote/mobile | active |
 | `src/backupviewer/web/js/phoneview.js` | 212 | qr handoff modal that mirrors this window (or a camera feed) to a phone, with a firewall-fix help panel | remote/mobile | active |
 | `src/backupviewer/web/js/router.js` | 593 | hash router and app boot: the screens dropdown + breadcrumb feed, chrome edge hairlines, cubes, status bar, boot sequence with its self-check (lost files: reload once, then halt and name them) | shared/infra | active |
@@ -172,18 +174,18 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/tabs/alarms.js` | 119 | alarm-history section embedded in overview: 15-row snapshot per ERR*.LS file, expandable to a filtered vtable | backup parsing | active |
 | `src/backupviewer/web/js/tabs/compare.js` | 493 | compare tab: changes-only two-backup report by category, hideable rows, lazy mini-diffs, backup picker flow | compare engine | active |
 | `src/backupviewer/web/js/tabs/dcs.js` | 542 | dcs tab: signature dashboard, section menu, pendant-style section pages; owns the shared status pill map | 3D viewer | active |
-| `src/backupviewer/web/js/tabs/edit.js` | 2723 | the #edit multi-robot .ls workspace: split panes, working-set rail, find/replace, live pane diff, export | program editor | active |
+| `src/backupviewer/web/js/tabs/edit.js` | 3251 | the #edit multi-robot .ls workspace: split panes, working-set rail, find/replace, live pane diff, save to history, export with autosave, import from a stick, the points panel + renumber | program editor | active |
 | `src/backupviewer/web/js/tabs/files.js` | 306 | raw file browser tab: virtualized list with ext filter, text/hex preview, and a camera-remote button | backup parsing | active |
 | `src/backupviewer/web/js/tabs/frames.js` | 250 | frames tab: pendant-style tool/uframe/jog/payload cards per motion group, with show-empty and vs mode | backup parsing | active |
-| `src/backupviewer/web/js/tabs/home.js` | 3628 | the #home library screen: plant/line/robot tree, per-row actions, batch ftp backup, discover, cam tiles | library | active |
+| `src/backupviewer/web/js/tabs/home.js` | 3633 | the #home library screen: plant/line/robot tree, per-row actions, batch ftp backup, discover, cam tiles | library | active |
 | `src/backupviewer/web/js/tabs/io.js` | 336 | io tab: pendant-style signal browser by category, in/out panes, rack/slot/port config view, vs mode | backup parsing | active |
 | `src/backupviewer/web/js/tabs/logic.js` | 316 | logic tab: a cv-x program's calculation scripts as code beside the names present in it, with what the format does not prove said on screen | cameras | active |
 | `src/backupviewer/web/js/tabs/macros.js` | 113 | macro table (name, program, assignment) rendered inside the programs tab, with side-by-side vs mode | backup parsing | active |
 | `src/backupviewer/web/js/tabs/mhvalves.js` | 227 | mh valves tab: gripper/valve setup cards from MHGRIPDT.VA with resolved io links, magnet section, full tree | backup parsing | active |
-| `src/backupviewer/web/js/tabs/overview.js` | 841 | overview dashboard: hero plus draggable persisted cards (mastering, memory, ethernet, tasks) + date picker | backup parsing | active |
+| `src/backupviewer/web/js/tabs/overview.js` | 898 | overview dashboard: hero plus draggable persisted cards (mastering, memory, ethernet, tasks) + date picker | backup parsing | active |
 | `src/backupviewer/web/js/tabs/pdiff.js` | 86 | hidden #pdiff route wrapping BV.pdiffView: program-vs-program line diff, jump buttons, workspace add buttons | compare engine | active |
 | `src/backupviewer/web/js/tabs/photos.js` | 466 | photos tab: camera image viewer (hero + lazy grid + zoom lightbox, cv-x height blend) and linked-camera list | cameras | active |
-| `src/backupviewer/web/js/tabs/programs.js` | 973 | programs tab: tp/karel list with filters, style table, source detail, call tree, label xref, expandable positions card, workspace picks | program editor | active |
+| `src/backupviewer/web/js/tabs/programs.js` | 978 | programs tab: tp/karel list with filters, style table, source detail, call tree, label xref, expandable positions card, workspace picks | program editor | active |
 | `src/backupviewer/web/js/tabs/registers.js` | 232 | registers tab: r/pr/sr sub-tabs in split or vs tables, hide-empty toggle; PRs fold their groups into one row that expands into its position card, r/sr click through to backup search | backup parsing | active |
 | `src/backupviewer/web/js/tabs/search.js` | 158 | hidden #search route rendering backup-wide hits grouped by programs, io, registers, frames, macros, files | backup parsing | active |
 | `src/backupviewer/web/js/tabs/sysvars.js` | 193 | system vars tab: lazy collapsible $-variable tree with source-file tags; exports treeNode for other tabs | backup parsing | active |
@@ -193,7 +195,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/theme_ui.js` | 269 | the theme picker row + drop panel: categories, credits, filter, hover-preview, edit/delete of custom themes | theming | active |
 | `src/backupviewer/web/js/update.js` | 135 | release-check UI: boot autocheck toast, statusbar update pill, about-box updates row with skip-version | shared/infra | active |
 | `src/backupviewer/web/js/util.js` | 567 | boots window.BV: esc/el/fmt/toast/copy, host-window fullscreen, modal+dirtyGuard, menu/dropPanel, collapsible | shared/infra | active |
-| `src/backupviewer/web/js/workspace.js` | 383 | the multi-robot edit working set (BV.workspace): entry ids, buffers, persisted drafts, export payload | program editor | active |
+| `src/backupviewer/web/js/workspace.js` | 737 | the multi-robot edit working set (BV.workspace): entry ids, buffers, drafts kept across export, each program's point table (renames/renumber), import provenance, export + save payload | program editor | active |
 | `src/backupviewer/web/themes/*.json (28 files)` | 448 | 28 bundled read-only theme packs, each {id,name,category,colors{9 hex}} in monkeytype/sports/cyberpunk/vibes | theming | active |
 | `src/libraryimporter/__init__.py` | 6 | version + APP_NAME for the separate Library Importer app, and the note on where its brand strings live | LibraryImporter | active |
 | `src/libraryimporter/api.py` | 164 | js_api bridge for the importer: pick source/dest, seed, and one canonical _state() payload per call | LibraryImporter | active |
@@ -230,9 +232,10 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/test_dcs.py` | 173 | pytest for parse_dcs_report over real DCSVRFY/DCSCHGD dumps: sections, signatures, frames, user models *(untracked, local-only)* | tests | active |
 | `tests/test_dcszones.py` | 395 | pytest for dcszones: DCSPOS.VA geometry, DCSVRFY.DG merge, user models, and disabled/uninit honesty | tests | active |
 | `tests/test_discover.py` | 712 | pytest for backup-folder detection and the offline network scan: fanuc ftp, matrox ethernet/ip, adapters | tests | active |
-| `tests/test_export_endpoint.py` | 299 | pytest for the path-addressed ws_* workspace endpoints: listing, reading, diffing, all-or-nothing export | tests | active |
+| `tests/test_edits.py` | 475 | pytest for the edit history + imports: set writing and crash safety, re-anchoring on the base, never-a-backup across the scan/walker/retention/signature, the layered session, ws_record / ws_source_info / ws_import_files | tests | active |
+| `tests/test_export_endpoint.py` | 330 | pytest for the path-addressed ws_* workspace endpoints: listing, reading, diffing, all-or-nothing export | tests | active |
 | `tests/test_netlink.py` | 71 | pytest for the ip-helper bindings: oui/iftype/mac helpers, the full neighbour-state vocabulary, degrade-don't-raise | tests | active |
-| `tests/test_files_extract.py` | 153 | pytest for the files-tab USB extract endpoint: byte-exact copies, .part → rename landing, per-robot folder nesting, mtime preservation, never-into-a-backup refusal | tests | active |
+| `tests/test_files_extract.py` | 165 | pytest for the files-tab USB extract endpoint: byte-exact copies, .part → rename landing, per-robot folder nesting, mtime preservation, never-into-a-backup refusal | tests | active |
 | `tests/test_fixture_gate.py` | 60 | the absence reporter (a clean clone says "0 backup roots" in its summary instead of nothing) plus unit tests of the fixture gate's own error/skip branches | tests | active |
 | `tests/test_frames.py` | 55 | pytest for the tool/user/jog frame model built from SYSFRAME.VA plus FRAMEVAR.VA comments *(untracked, local-only)* | tests | active |
 | `tests/test_ftpbackup.py` | 272 | pytest for the fanuc ftp pull against a fake controller: disk layout, completion marker, library register | tests | active |
@@ -263,10 +266,11 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/test_mtxbackup.py` | 596 | pytest for the Matrox SMB camera pull end-to-end against a temp camera home via an injected mount, incl. MAX_PATH copy/index and camera self-naming | tests | active |
 | `tests/test_page_server.py` | 98 | pytest that pywebview's page server takes every index.html script in one burst after app.py's widening: drives the real adapter and a listening socket that accepts nothing, with a five-deep control that must keep refusing | tests | active |
 | `tests/test_payloads.py` | 43 | pytest for payload schedules out of $PLST_GRP: mass/cg/inertia plus uninit and -9999 sentinel flagging | tests | active |
+| `tests/test_point_map.py` | 146 | pytest for ls_edit.apply_point_map + the export seam: renumber moves heads never data, controller order, no two points collapse, value edits keyed by the original number | tests | active |
 | `tests/test_positions.py` | 138 | pytest for extended axes and multi-group positions: E1/EXT1 in both representations, masked rail, one PR entry per group line, compare diffs a moved carriage | tests | active |
 | `tests/test_phone_view.py` | 343 | pytest driving PhoneShare over real loopback HTTP with the camera fetch faked, plus address ranking and the phone_view_* endpoints and firewall helper | tests | active |
 | `tests/test_program_path.py` | 297 | pytest for the taught-point resolver: uframe composition, the utool inverse round-tripped against measure_flange, joint-rep forward placement, and every refusal reason | tests | active |
-| `tests/test_probes.py` | 116 | the wiring that makes pytest run the ten probes: one subprocess each, timeout, `probe` marker (deselected by default in pyproject) | tests | active |
+| `tests/test_probes.py` | 118 | the wiring that makes pytest run the ten probes: one subprocess each, timeout, `probe` marker (deselected by default in pyproject) | tests | active |
 | `tests/test_programs.py` | 82 | pytest for .ls header/body/position parsing, call hops, and KAREL .PC listing over the private fixture *(untracked, local-only)* | tests | active |
 | `tests/test_qr.py` | 218 | pytest pinning the hand-rolled QR encoder: Reed-Solomon syndromes, BCH format info, spec geometry, and a from-scratch reader that re-reads the payload | tests | active |
 | `tests/test_registers.py` | 48 | pytest for NUMREG/POSREG/STRREG parsing: counts, joint vs cartesian PRs, uninit slots *(untracked, local-only)* | tests | active |
@@ -294,7 +298,8 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/ui_cvx3d_probe.py` | 323 | hidden-window probe of the camera overview and 3d view: tabs light/vanish, canvas paints, extract modal, enlarge overlay | tests | active |
 | `tests/ui_cvxremote_probe.py` | 350 | hidden-window probe of the cv-x remote bar, top-bar phone button and pop-out session adoption | tests | active |
 | `tests/ui_cleanup_probe.py` | 391 | hidden-window probe of the manage-backups modal: report/cleanup tabs, verdict folds, pin round-trip, two-click stage with real `_staged` moves, auto-stage sweep | tests | active |
-| `tests/ui_edit_probe.py` | 1753 | hidden-window probe of the #edit workspace: panes, tab strips, find/replace, pane diff, per-robot export | tests | active |
+| `tests/ui_edit_probe.py` | 1758 | hidden-window probe of the #edit workspace: panes, tab strips, find/replace, pane diff, per-robot export | tests | active |
+| `tests/ui_edithistory_probe.py` | 309 | hidden-window probe of import (button + drop, refusals, no twins), save to history, export autosave, edits kept across a restart, and the date picker / banner / tab / program pills of an edited copy | tests | active |
 | `tests/ui_files_extract_probe.py` | 237 | hidden-window probe of the files-tab extract flow: tick/range/header selection against the filter, the extract modal, and the landed tree's shape | tests | active |
 | `tests/ui_view3d_probe.py` | 714 | hidden-window probe for the 3d view: zones drawn, arm posed, layer order, cube snap, el clamp, state restore, a program's path and refusals, and the contradiction gate | tests | active |
 | `tests/ui_fk_probe.py` | 135 | hidden-window probe holding BV.fk.chain equal to kinematics.chain_frames within 1e-6 across builtin chains plus the synthetic parallel-link arm | tests | active |
@@ -303,6 +308,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/ui_logic_probe.py` | 227 | hidden-window probe of the camera logic tab: tab lights only on a script-bearing backup, calculation units lead the rail, the show-other toggle, script text renders whole | tests | active |
 | `tests/ui_netstatus_probe.py` | 486 | hidden-window probe of the plant-link pill: state→word table, the why seam, panel open/close, a stale pin, and the honesty locks (absent is hollow, strangers are flagged, an unread probe dims) | tests | active |
 | `tests/ui_probe.py` | 2108 | the original full-app probe: boots a real local backup and walks every tab, primitive and compare view *(untracked, local-only)* | tests | active |
+| `tests/ui_points_probe.py` | 271 | hidden-window probe of point tracking: first-use list, details → every line, a line → everywhere when the caret leaves it, re-point vs rename, renumber, undo pairing, the exported /POS | tests | active |
 | `tests/ui_positions_probe.py` | 306 | hidden-window probe of the position display: no group column, PR rows expand in place with exact row math, ‹ › group paging, enter toggles, open set + page survive leaving, program positions card does the same | tests | active |
 | `tests/ui_sim_export_probe.py` | 313 | hidden-window probe of the cv-x simulator-folder settings row and the load-cameras picker guard | tests | active |
 | `tests/ui_tabs_probe.py` | 451 | hidden-window probe of backup tabs: strip, per-backup memory, tear-off, and the solo pop-out window | tests | active |
@@ -326,15 +332,15 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 
 | subsystem | files | ~lines |
 |---|---:|---:|
-| tests | 103 | 32,642 |
-| shared/infra | 29 | 10,781 |
-| library | 5 | 8,440 |
-| docs | 12 | 8,204 |
-| theming | 34 | 6,744 |
-| backup parsing | 32 | 6,439 |
+| tests | 107 | 33,893 |
+| shared/infra | 29 | 11,074 |
+| library | 6 | 9,212 |
+| docs | 12 | 8,351 |
+| theming | 34 | 6,801 |
+| backup parsing | 32 | 6,556 |
 | cameras | 18 | 6,372 |
+| program editor | 5 | 5,950 |
 | 3D viewer | 18 | 5,508 |
-| program editor | 5 | 4,942 |
 | backup capture | 7 | 3,501 |
 | remote/mobile | 10 | 2,252 |
 | flag scanning | 2 | 2,229 |
@@ -342,7 +348,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | compare engine | 5 | 1,388 |
 | tools/scripts | 5 | 1,087 |
 | build/config | 7 | 266 |
-| **total** | **303** | **102,190** |
+| **total** | **308** | **105,835** |
 
 > Counts are by *primary* subsystem only — a file appears once, so these add up to the
 > whole repo. The `tests` row is the largest because every probe and unit suite counts as
@@ -375,6 +381,7 @@ its target, not dual membership, so they are omitted here — the map above has 
 | `src/backupviewer/cvx_handshake/chan8504_tx.bin` | remote/mobile | cameras | captured cv-x 8504 video-channel handshake: channel-open, video-service open and the frame-ack prime… |
 | `src/backupviewer/cvx_remote.py` | remote/mobile | cameras | cv-x remote-desktop client: handshake replay on 3 sockets, jpeg frame harvest, mouse events, mjpeg… |
 | `src/backupviewer/discover.py` | backup capture | cameras | subnet scan job finding fanuc/keyence over ftp and matrox via ethernet/ip, plus adapter list and… |
+| `src/backupviewer/edits.py` | library | program editor | edit history + workspace imports: edited copies beside a robot's backups (never a backup) and stick imports copied into appdata |
 | `src/backupviewer/ftpbackup.py` | backup capture | cameras | ftp backup engine: gentle md: pull, dated+latest tree, .part/complete-marker crash safety, shared… |
 | `src/backupviewer/healthscan.py` | flag scanning | backup parsing | fleet health-scan engine: 17-check registry, lazy per-robot parse context, threaded job, fleet-wide… |
 | `src/backupviewer/keyencebackup.py` | cameras | backup capture | cv-x camera backup job over anonymous ftp, plus pre-flight probe, read-only diagnose and self-naming |

@@ -265,23 +265,58 @@
     }).catch(function (e) { BV.toast(e.message); });
   }
 
+  /* an edited copy's hover line: when, by whom, on which backup, what */
+  function editTitle(x) {
+    return "an edited copy from this robot's history - not a backup\nsaved " +
+      fmtBackupDate(x.created) + (x.by ? " by " + x.by : "") +
+      (x.base_taken ? ", on the backup of " + fmtBackupDate(x.base_taken) : "") +
+      (x.base_missing ? " (that backup is no longer in the library)" : "") +
+      "\nprograms: " + (x.programs || []).map(function (p) { return p.name; }).join(", ") +
+      (x.note ? "\nnote: " + x.note : "");
+  }
+
   function buildDatePicker() {
     if (BV.solo) return null;   /* a pop-out shows ONE snapshot, frozen */
     var man = BV.state.manifest || {};
     var backups = man.backups || [];
-    if (!man.robot_id || backups.length < 2) return null;   // nothing to switch between
+    var eds = man.edits || [];
+    if (!man.robot_id || backups.length + eds.length < 2) return null;   // nothing to switch between
     var current = man.current_path || "";
+    /* ONE timeline, newest first: the backups AND the robot's edited copies
+       (edits.py) - each edited entry labelled for what it is, never passed
+       off as a pull */
+    var items = backups.map(function (b) { return { b: b, when: b.taken || "", edit: false }; })
+      .concat(eds.map(function (x) { return { b: x, when: x.created || "", edit: true }; }));
+    items.sort(function (a, b) { return a.when < b.when ? 1 : (a.when > b.when ? -1 : 0); });
     var cur = null;
-    backups.forEach(function (b) { if (b.path === current) cur = b; });
-    var label = fmtBackupDate((cur || backups[0]).taken);
-    var btn = BV.el("button", { class: "btn ov-datepick", title: "switch to another dated backup" },
+    items.forEach(function (it) { if (it.b.path === current) cur = it; });
+    var label = cur ? fmtBackupDate(cur.when) + (cur.edit ? " · edited" : "")
+                    : fmtBackupDate((backups[0] || {}).taken);
+    var btn = BV.el("button", { class: "btn ov-datepick",
+      title: "switch to another dated backup - or an edited copy from this robot's history" },
       BV.esc(label));
     btn.addEventListener("click", function () {
       /* "latest" tags the newest COMPLETE snapshot - a partial (a pull that
-         died mid-download) can sit newest in the list but is never "latest" */
-      var latestIdx = -1;
-      backups.some(function (b, i) { return !b.partial && (latestIdx = i, true); });
-      BV.menu(btn, backups.map(function (b, i) {
+         died mid-download) can sit newest in the list but is never "latest",
+         and an edited copy never is either */
+      var latest = null;
+      backups.some(function (b) { return !b.partial && (latest = b, true); });
+      BV.menu(btn, items.map(function (it) {
+        var b = it.b;
+        var here = b.path === current;
+        var vs = here ? undefined : {
+          label: "vs", title: "compare what is open with this " + (it.edit ? "edited copy" : "date"),
+          onClick: function () { compareWith(b); },
+        };
+        if (it.edit) {
+          return {
+            label: fmtBackupDate(it.when) + "  · edited (" + (b.count || 0) + ")" +
+              (b.base_missing ? "  · base gone ⚠" : "") + (here ? "  ✓" : ""),
+            title: editTitle(b),
+            onClick: function () { if (!here) switchBackup(b.path); },
+            action: vs,
+          };
+        }
         return {
           /* a camera snapshot a later pull added photos to rather than
              stacking a near-twin beside it: `taken` is still when the tree
@@ -289,17 +324,37 @@
              looks like it did nothing at all */
           label: fmtBackupDate(b.taken) + (b.partial ? "  · partial ⚠" : "") +
             (b.updated ? "  · photos " + fmtBackupDate(b.updated) : "") +
-            (i === latestIdx ? "  · latest" : "") + (b.path === current ? "  ✓" : ""),
-          onClick: function () { if (b.path !== current) switchBackup(b.path); },
+            (b === latest ? "  · latest" : "") + (here ? "  ✓" : ""),
+          onClick: function () { if (!here) switchBackup(b.path); },
           /* every row except the open one gets a "vs" pill */
-          action: b.path === current ? undefined : {
-            label: "vs", title: "compare the open backup with this date",
-            onClick: function () { compareWith(b); },
-          },
+          action: vs,
         };
       }));
     });
     return btn;
+  }
+
+  /* an EDITED COPY open (session.manifest().edit): say what it is before
+     anything else on the screen - never let it read as a pulled backup */
+  function editBanner(man) {
+    var ed = man.edit;
+    if (!ed) return null;
+    var names = (ed.programs || []).map(function (p) {
+      return p.name + (p.change === "added" ? " (new)" : "");
+    });
+    var el = BV.el("div", { class: "ov-edit-banner" });
+    el.innerHTML = BV.pill("edited", "acc") +
+      '<span class="txt">an edited copy from this robot\'s history, saved <b>' +
+      BV.esc(fmtBackupDate(ed.created)) + "</b>" + (ed.by ? " by " + BV.esc(ed.by) : "") +
+      " — not a backup. " +
+      (ed.base_missing
+        ? '<span class="err">the backup it was based on is no longer in the library — ' +
+          "only the edited programs are shown.</span>"
+        : "The edited programs are <b>" + BV.esc(names.join(", ")) + "</b>; everything " +
+          "else is the backup of " + BV.esc(fmtBackupDate(ed.base_taken)) + ".") +
+      "</span>" +
+      (ed.note ? '<div class="note">' + BV.esc(ed.note) + "</div>" : "");
+    return el;
   }
 
   /* "open backup location" - reveal the currently-open snapshot folder in Explorer.
@@ -532,6 +587,8 @@
         chips: '<span class="ov-chips">' + chipsHtml(ov) + "</span>",
       });
       view.appendChild(hero);
+      var banner = editBanner(BV.state.manifest || {});
+      if (banner) view.appendChild(banner);
 
       var dash = BV.el("div", { class: "ov-dash" });
       var main = BV.el("div", { class: "ov-main" });

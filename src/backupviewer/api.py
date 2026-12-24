@@ -30,6 +30,7 @@ from . import compare
 from . import __version__
 from . import cvx_remote
 from . import discover
+from . import edits
 from . import ftpbackup
 from . import healthscan
 from . import httpbackup
@@ -1095,6 +1096,9 @@ class Api:
                     "styles": style_by_prog.get(name.upper(), []),
                     "system": a.get("owner", "") == "BACKGRND" or name.startswith("-"),
                     "binary": False,
+                    # an edited copy's own program, swapped in over the base's
+                    # (session._layer_edit) - the list pills it
+                    "edited": p.name.upper() in s.edited_names,
                     # taught points the listing carries. The 3D view offers only
                     # programs that have some - a listing with none has nothing
                     # to draw - and the count is cheap enough to take here
@@ -1224,15 +1228,30 @@ class Api:
     def _ws_program(self, root: Path, rel: str) -> Path:
         """Resolve a program inside `root`, refusing traversal and anything that
         is not a /PROG-headed .LS (classification is by CONTENT - a bare *.LS
-        sweep would drag alarm reports like ERRALL.LS into the workspace)."""
+        sweep would drag alarm reports like ERRALL.LS into the workspace).
+
+        An EDIT SET resolves through its layered view (edits.member_path): a
+        program the set carries wins wherever the base lists it, everything
+        else is the base backup's own file - the same answer the viewer's
+        overlay session gives, so a program opened from either is one file."""
         r = (rel or "").replace("\\", "/").strip("/")
         if not r or ".." in r.split("/"):
             raise ApiError("BAD_FILE", "bad program path")
+        inside = root
+        cand = root / r
+        if edits.is_edit_set(root):
+            cand, layer = edits.member_path(root, r)
+            if cand is None:
+                raise ApiError("NOT_FOUND", f"program not found: {rel} (the backup "
+                                            "this edited copy was based on is gone)")
+            if layer == "base":
+                inside = edits.base_dir(root)
         try:
-            p = (root / r).resolve()
+            p = cand.resolve()
+            inside = inside.resolve()
         except OSError:
             raise ApiError("BAD_FILE", "could not resolve that program")
-        if not library._within(p, root) or not p.is_file():
+        if not library._within(p, inside) or not p.is_file():
             raise ApiError("NOT_FOUND", f"program not found: {rel}")
         if not _is_ls_program(p):
             raise ApiError("BAD_FILE", f"{p.name} is not a TP program (.LS with /PROG)")
@@ -1240,25 +1259,30 @@ class Api:
 
     def _ws_label(self, root: Path, hint: str = "") -> str:
         """An honest robot folder name for the export tree. backup.json is the
-        app's own sidecar and the most reliable; then the caller's hint; then
-        the folder name (which for a dated snapshot is a timestamp, hence last)."""
+        app's own sidecar and the most reliable (an edit set asks its BASE
+        backup); then the caller's hint; then the folder name - for an edit
+        set its robot folder, since the set's own folder is a timestamp (as
+        is a dated snapshot's, hence last)."""
+        own = root
+        if edits.is_edit_set(root):
+            own = edits.base_dir(root) or root
         try:
-            meta = json.loads((root / "backup.json").read_text(encoding="utf-8"))
+            meta = json.loads((own / "backup.json").read_text(encoding="utf-8"))
             if meta.get("robot"):
                 return ftpbackup._safe_name(str(meta["robot"]))
         except (OSError, ValueError):
             pass
         if hint:
             return ftpbackup._safe_name(hint)
+        if edits.is_edit_set(root):
+            return ftpbackup._safe_name(edits.robot_dir_of(root).name)
         return ftpbackup._safe_name(root.name)
 
-    @_endpoint
-    def ws_list_programs(self, root: str):
-        """Every TP program in a backup folder, WITHOUT opening a session.
-        Duplicate basenames across dump subfolders (md_ls/ vs mdb/ vs root) are
-        the same program - the shallowest copy wins, matching the session's own
-        priority rule. Returns [{file (relative), name, comment}]."""
-        r = self._ws_root(root)
+    @staticmethod
+    def _ws_scan_programs(r: Path) -> dict:
+        """UPPER basename -> (depth, rel, Path) for every TP program under r,
+        the shallowest copy of each basename winning (the session's own
+        priority rule: md_ls/ vs mdb/ vs root copies are one program)."""
         # walk the \\?\-prefixed form so deep plant trees are reachable, but
         # keep every RELATIVE path measured against that same walk root - the
         # prefix is not in `r`, so relative_to(r) would raise.
@@ -1276,6 +1300,28 @@ class Api:
             cur = best.get(p.name.upper())
             if cur is None or depth < cur[0]:
                 best[p.name.upper()] = (depth, rel, p)
+        return best
+
+    @_endpoint
+    def ws_list_programs(self, root: str):
+        """Every TP program in a backup folder, WITHOUT opening a session.
+        Duplicate basenames across dump subfolders (md_ls/ vs mdb/ vs root) are
+        the same program - the shallowest copy wins, matching the session's own
+        priority rule. An edit set lists its layered view: the base backup's
+        programs with the set's own swapped in (`edited`), addressed by bare
+        name. Returns [{file (relative), name, comment, prog_type, edited}]."""
+        r = self._ws_root(root)
+        edited: set[str] = set()
+        if edits.is_edit_set(r):
+            base = edits.base_dir(r)
+            best = self._ws_scan_programs(base) if base is not None and base.is_dir() else {}
+            for key, p in edits.layer_files(r).items():
+                best.pop(key, None)                  # shadowed wherever the base lists it
+                if _is_ls_program(p):
+                    best[key] = (1, p.name, p)
+                    edited.add(key)
+        else:
+            best = self._ws_scan_programs(r)
         out = []
         for key in sorted(best):
             _depth, rel, p = best[key]
@@ -1288,6 +1334,7 @@ class Api:
                 "name": p.name,
                 "comment": head["attrs"].get("comment", ""),
                 "prog_type": head.get("prog_type", ""),
+                "edited": key in edited,
             })
         return out
 
@@ -1363,15 +1410,17 @@ class Api:
         sections = ls_edit.split_sections(text)
         prog = ls_program.parse_ls_program(text)
         attrs = prog["attrs"]
+        own = library._within(p, r)
         return {
             "name": p.name,
-            "file": (p.relative_to(r).as_posix()
-                     if library._within(p, r) else p.name),
+            "file": p.relative_to(r).as_posix() if own else p.name,
             "body": ls_edit.body_text(sections),
             "attrs": {"owner": attrs.get("owner", ""),
                       "comment": attrs.get("comment", ""),
                       "protect": attrs.get("protect", "")},
             "positions": prog["positions"],
+            # the program an edited copy carries (vs its base backup's own)
+            "edited": own and edits.is_edit_set(r),
         }
 
     @_endpoint
@@ -1410,61 +1459,88 @@ class Api:
     def pick_export_folder(self):
         import webview
 
-        start = settings.get("last_export_folder") or settings.library_root()
+        # never opened AT the library by default any more: a destination
+        # inside it is refused (_guard_write_dest), so starting there only
+        # set up a refusal. The last folder used, else wherever Windows likes.
+        start = settings.get("last_export_folder") or ""
         result = self._window.create_file_dialog(
-            webview.FOLDER_DIALOG, directory=start if Path(start or ".").exists() else ""
+            webview.FOLDER_DIALOG, directory=start if start and Path(start).exists() else ""
         )
         if not result:
             return None
         return result[0] if isinstance(result, (list, tuple)) else result
 
-    @_endpoint
-    def ws_export(self, edits, dest):
-        """Write edited .LS programs to a NEW folder chosen by the user, ONE
-        SUBFOLDER PER ROBOT (program names repeat across robots, so a flat drop
-        would silently overwrite one robot's work with another's).
+    # -- the one destination rule for every "write copies out" flow ------------
 
-        No backup is ever touched: the destination must not be, sit inside, or
-        look like ANY of the backups being edited. All-or-nothing - every output
-        is built in memory first, then written .part -> os.replace, so a
-        half-finished export never appears on disk.
+    def _guard_write_dest(self, d: Path, sources) -> None:
+        """The destination rule the editor's export, the files tab's extract
+        and the CV-X STL export share. Refused: a folder INSIDE the library -
+        the next scan would read what lands there as a backup and fold it into
+        a robot's history - and a folder at or inside any backup being copied
+        FROM. Anywhere else is fine, including a USB stick that already holds
+        robot files: every flow writes into its own labelled subfolder, so a
+        wrong pick is one folder to delete, never a backup's own file
+        overwritten (and _guard_write_target re-checks every file).
 
-        `edits` = [{"root": <backup folder>, "file": <path relative to root>,
-                    "label": <robot name hint, optional>,
-                    "save_as": <new program name, optional>,
-                    "body": tokens|None, "attrs": {...}|None,
-                    "positions": [...]|None}] - each edit part None when
-        unchanged. Body tokens: {"ref": i} keeps pristine record i byte-exact
-        (renumbered), {"text": s} emits canonically; engine in parsers/ls_edit.py.
-
-        save_as renames: the output file becomes <save_as>.LS and its /PROG
-        header is repointed to match, because a header that disagrees with its
-        file name is a real defect (tools/restyle.py warns about exactly that).
-        Two edits may share a source with different save_as values - that is how
-        a duplicate is exported.
-        """
-        if not edits:
-            raise ApiError("NO_EDITS", "nothing to export")
-        if not dest:
-            raise ApiError("BAD_DEST", "an export folder is required")
+        This replaced a refusal of any folder that merely LOOKED like a backup,
+        which on a stick full of earlier exports was every folder a tech
+        picked - field-reported as always wrong."""
         try:
-            d = Path(dest).resolve()
+            lib = Path(settings.library_root()).resolve()
         except OSError:
-            raise ApiError("BAD_DEST", "could not resolve the export folder")
-        if looks_like_backup(d):
+            lib = None
+        if lib is not None and (d == lib or library._within(d, lib)):
             raise ApiError(
                 "BAD_DEST",
-                "that folder looks like a backup - the viewer never writes into "
-                "a backup")
-        outputs: list[tuple[Path, bytes]] = []
-        for e in edits:
-            e = e or {}
-            r = self._ws_root(e.get("root", ""))
+                "that folder is inside the library - the scan would read what lands "
+                "there as a backup. Pick a folder outside it (a USB stick is fine)")
+        for r in sources:
             if d == r or library._within(d, r):
                 raise ApiError(
                     "BAD_DEST",
-                    "choose a folder outside the backups you are editing - the "
+                    "choose a folder outside the backups you are copying from - the "
                     "viewer never writes into a backup")
+
+    @staticmethod
+    def _guard_write_target(target: Path, sources) -> None:
+        """The per-file backstop to _guard_write_dest: a destination that
+        CONTAINS a source backup (the root of the stick a backup was opened
+        from) would route <dest>/<label>/<file> straight into that backup
+        whenever the label matches its folder name."""
+        for r in sources:
+            if target == r or library._within(target, r):
+                raise ApiError(
+                    "BAD_DEST",
+                    f"{target.name} would land inside {r.name}, a backup being copied "
+                    "from - choose another folder")
+
+    @staticmethod
+    def _ws_sources(roots) -> list:
+        """Every folder a set of workspace roots READS from: each root, plus
+        an edit set's base backup (its unedited programs are the base's files)."""
+        out: list = []
+        for r in roots:
+            for p in (r, edits.base_dir(r) if edits.is_edit_set(r) else None):
+                if p is None:
+                    continue
+                try:
+                    p = p.resolve()
+                except OSError:
+                    pass
+                if p not in out:
+                    out.append(p)
+        return out
+
+    def _ws_outputs(self, edit_list) -> list:
+        """Every workspace edit rendered to the bytes it would write, in
+        memory - the ONE builder export and save share, so what a save records
+        is exactly what an export writes. [{"root", "label", "name", "data",
+        "from"}]. Raises ApiError on the first bad edit; callers are
+        all-or-nothing on top of that."""
+        out: list = []
+        for e in edit_list:
+            e = e or {}
+            r = self._ws_root(e.get("root", ""))
             p = self._ws_program(r, e.get("file", ""))
             text = ls_edit.decode_ls(p.read_bytes())
             try:
@@ -1474,6 +1550,11 @@ class Api:
                 if e.get("positions"):
                     sections["suffix"] = ls_edit.apply_positions(
                         sections["suffix"], e["positions"])
+                # after the value edits: those address a record by its
+                # ORIGINAL number, which is exactly what this changes
+                if e.get("points"):
+                    sections["suffix"] = ls_edit.apply_point_map(
+                        sections["suffix"], e["points"])
                 tokens = e.get("body")
                 if tokens is None:
                     tokens = [{"ref": i} for i in range(len(sections["records"]))]
@@ -1489,24 +1570,242 @@ class Api:
                 raise ApiError("BAD_CHAR", f"{p.name}: {ex}")
             except ls_edit.LsEditError as ex:
                 raise ApiError("BAD_EDIT", f"{p.name}: {ex}")
-            target = d / self._ws_label(r, e.get("label", "")) / out_name
+            out.append({"root": r, "label": self._ws_label(r, e.get("label", "")),
+                        "name": out_name, "data": data, "from": p.name,
+                        "src": str(e.get("root") or "")})   # the caller's own spelling
+        return out
+
+    @_endpoint
+    def ws_export(self, edit_list, dest):
+        """Write edited .LS programs to a folder chosen by the user, ONE
+        SUBFOLDER PER ROBOT (program names repeat across robots, so a flat drop
+        would silently overwrite one robot's work with another's).
+
+        No backup is ever touched: the destination may not sit inside the
+        library, nor at or inside any backup being edited, and no single file
+        may land inside one (_guard_write_dest / _guard_write_target). A
+        folder that merely holds robot files - a stick full of earlier
+        exports - is fine. All-or-nothing - every output is built in memory
+        first, then written .part -> os.replace, so a half-finished export
+        never appears on disk. A file that was already there is replaced, and
+        the result says so (`replaced`).
+
+        `edit_list` = [{"root": <backup folder>, "file": <path relative to root>,
+                        "label": <robot name hint, optional>,
+                        "save_as": <new program name, optional>,
+                        "body": tokens|None, "attrs": {...}|None,
+                        "positions": [...]|None,
+                        "points": [{"from", "id", "comment"}]|None}] - each
+        edit part None when unchanged. Body tokens: {"ref": i} keeps pristine
+        record i byte-exact (renumbered), {"text": s} emits canonically;
+        `positions` edit values of a /POS record addressed by its ORIGINAL
+        number, `points` then renumber/re-comment records (the editor's point
+        tracking and RENUMBER); engine in parsers/ls_edit.py.
+
+        save_as renames: the output file becomes <save_as>.LS and its /PROG
+        header is repointed to match, because a header that disagrees with its
+        file name is a real defect (tools/restyle.py warns about exactly that).
+        Two edits may share a source with different save_as values - that is how
+        a duplicate is exported.
+        """
+        if not edit_list:
+            raise ApiError("NO_EDITS", "nothing to export")
+        if not dest:
+            raise ApiError("BAD_DEST", "an export folder is required")
+        try:
+            d = Path(dest).resolve()
+        except OSError:
+            raise ApiError("BAD_DEST", "could not resolve the export folder")
+        outs = self._ws_outputs(edit_list)
+        sources = self._ws_sources([o["root"] for o in outs])
+        self._guard_write_dest(d, sources)
+        outputs: list[tuple[Path, bytes]] = []
+        for o in outs:
+            target = d / o["label"] / o["name"]
+            self._guard_write_target(target, sources)
             if any(t == target for t, _ in outputs):
                 raise ApiError(
                     "NAME_CLASH",
-                    f"two programs would both export as {out_name} in "
+                    f"two programs would both export as {o['name']} in "
                     f"{target.parent.name}/ - rename one first")
-            outputs.append((target, data))
+            outputs.append((target, o["data"]))
         written: list[str] = []
+        replaced: list[str] = []
         for target, data in outputs:
             os.makedirs(ftpbackup.long_path(str(target.parent)), exist_ok=True)
+            final = ftpbackup.long_path(str(target))
+            existed = os.path.exists(final)
             part = ftpbackup.long_path(str(target) + ".part")
             with open(part, "wb") as f:
                 f.write(data)
-            os.replace(part, ftpbackup.long_path(str(target)))
+            os.replace(part, final)
             written.append(target.parent.name + "/" + target.name)
+            if existed:
+                replaced.append(written[-1])
         self._last_export_dest = str(d)
         settings.set_value("last_export_folder", str(d))
-        return {"dest": str(d), "files": written, "count": len(written)}
+        return {"dest": str(d), "files": written, "count": len(written),
+                "replaced": replaced}
+
+    # -- edit history + imports (edits.py) ------------------------------------
+
+    @_endpoint
+    def ws_record(self, edit_list, note: str = ""):
+        """Save the workspace's edits into each robot's EDIT HISTORY in the
+        library (edits.py): one new edit set per source the programs came
+        from, beside that robot's backups and never inside one. Built by the
+        same code as ws_export, so a save records exactly what an export would
+        write; a set layered on an earlier set carries that set's programs
+        forward, so each is complete against its backup.
+
+        A source that cannot keep a history - an imported copy, a folder
+        opened from outside the library, a flat import - comes back in
+        `skipped` with the reason (it still exports). Per source it is
+        all-or-nothing, and one source's refusal never blocks another's.
+
+        Returns {"recorded": [{"root", "roots", "robot", "path", "created",
+        "base_taken", "programs"}], "skipped": [{"root", "roots", "label",
+        "reason"}]} - `roots` are the caller's own spellings of the source, so
+        the workspace can stamp exactly the entries that were saved."""
+        if not edit_list:
+            raise ApiError("NO_EDITS", "nothing to save")
+        outs = self._ws_outputs(edit_list)
+        groups: dict[str, list] = {}
+        for o in outs:
+            groups.setdefault(str(o["root"]), []).append(o)
+        lib_root = settings.library_root()
+        recorded: list = []
+        skipped: list = []
+
+        def run():
+            for key, items in groups.items():
+                label = items[0]["label"]
+                srcs = sorted({o["src"] for o in items if o["src"]})
+                try:
+                    plan = edits.plan_parent(items[0]["root"], lib_root)
+                    names = [o["name"].upper() for o in items]
+                    if len(set(names)) != len(names):
+                        raise edits.EditRefused(
+                            "two programs would both be saved under one name - rename one first")
+                    files = edits.compose(
+                        plan, [(o["name"], o["data"], {"from": o["from"]}) for o in items])
+                    if not files:
+                        raise edits.EditRefused(
+                            "every program matches its backup again - nothing to save")
+                    if edits.already_saved(plan, files):
+                        raise edits.EditRefused(
+                            "already in the history - nothing new to save")
+                    path = edits.write_set(plan, files, note=note, app=__version__)
+                except edits.EditRefused as ex:
+                    skipped.append({"root": key, "roots": srcs, "label": label,
+                                    "reason": str(ex)})
+                    continue
+                except OSError as ex:
+                    skipped.append({"root": key, "roots": srcs, "label": label,
+                                    "reason": f"could not write it ({ex.strerror or ex})"})
+                    continue
+                library.refresh_robot_edits(plan["robot_dir"])
+                rec = edits.info(path) or {}
+                recorded.append({
+                    "root": key, "roots": srcs, "robot": plan["robot_dir"].name,
+                    "path": str(path), "created": rec.get("created", ""),
+                    "base_taken": rec.get("base_taken", ""),
+                    "programs": [x["name"] for x in rec.get("programs", [])],
+                })
+
+        # the new folder moves the tree's signature; the entry already knows
+        # (refresh_robot_edits), so claim it instead of paying a rescan
+        self._claim_tree_changes(run)
+        return {"recorded": recorded, "skipped": skipped}
+
+    @_endpoint
+    def ws_source_info(self, roots):
+        """What each workspace source IS, for honest labels - and whether a
+        save can record it, so the save dialog says so BEFORE anything is
+        tried: {root: {"kind": "backup"|"edit"|"import"|"folder"|"missing",
+        "robot", "when", "base_when", "base_missing", "note", "source",
+        "recordable", "why"}}. Cheap: a marker read or two per root."""
+        lib_root = settings.library_root()
+        out: dict = {}
+        for raw in roots or []:
+            key = str(raw or "")
+            rec: dict = {"kind": "folder", "recordable": False, "why": ""}
+            out[key] = rec
+            try:
+                p = Path(key).resolve()
+                ok = bool(key) and p.is_dir()
+            except OSError:
+                ok = False
+            if not ok:
+                rec.update(kind="missing", why="that folder is gone")
+                continue
+            em = edits.info(p)
+            imp = edits.read_import(p) if em is None else None
+            if em is not None:
+                rec.update(kind="edit", robot=edits.robot_dir_of(p).name,
+                           when=em["created"], base_when=em["base_taken"],
+                           base_missing=em["base_missing"], note=em["note"])
+            elif imp is not None:
+                rec.update(kind="import", when=str(imp.get("created") or ""),
+                           source=str(imp.get("source") or ""))
+            try:
+                plan = edits.plan_parent(p, lib_root)
+            except edits.EditRefused as ex:
+                rec["why"] = str(ex)
+                continue
+            rec["recordable"] = True
+            if rec["kind"] == "folder":
+                rec.update(kind="backup", robot=plan["robot_dir"].name,
+                           when=plan["base_taken"])
+        return out
+
+    @_endpoint
+    def ws_import_pick(self):
+        """Native multi-file picker for programs from outside the library (a
+        USB stick). Returns the chosen paths, [] on cancel."""
+        import webview
+
+        start = settings.get("last_import_folder") or ""
+        result = self._window.create_file_dialog(
+            webview.OPEN_DIALOG,
+            directory=start if start and Path(start).is_dir() else "",
+            allow_multiple=True,
+            file_types=("TP programs (*.ls)", "All files (*.*)"))
+        if not result:
+            return []
+        items = result if isinstance(result, (list, tuple)) else [result]
+        return [str(x) for x in items]
+
+    @_endpoint
+    def ws_import_files(self, paths):
+        """Bring programs in from outside the library: COPY the TP programs
+        among `paths` (files, or folders searched a few levels deep) into the
+        app's own imports folder - a pulled stick must never move an open
+        editor's baseline - and list them for the workspace, one batch per
+        source folder. Refusals come back with a reason; whatever else a
+        dropped folder holds is only counted (`skipped`).
+        Returns {"batches": [{"root", "label", "source", "programs": [{file,
+        name, comment, prog_type, source, sha1}]}], "rejected": [{path,
+        reason}], "skipped": n, "truncated": bool}."""
+        if not paths:
+            raise ApiError("NO_FILES", "nothing to import")
+        res = edits.import_programs(list(paths), settings.app_dir() / edits.IMPORTS_DIR)
+        batches = []
+        for b in res["batches"]:
+            root = str(Path(b["root"]).resolve())
+            meta = {f["name"].upper(): f for f in b["files"]}
+            progs = []
+            for p in self.ws_list_programs(root)["data"]:
+                f = meta.get(p["name"].upper()) or {}
+                p["source"] = f.get("source", "")
+                p["sha1"] = f.get("sha1", "")
+                progs.append(p)
+            batches.append({"root": root, "label": b["label"], "source": b["source"],
+                            "programs": progs})
+        if batches:
+            settings.set_value("last_import_folder", batches[0]["source"])
+        return {"batches": batches, "rejected": res["rejected"],
+                "skipped": res["skipped"], "truncated": res["truncated"]}
 
     @_endpoint
     def reveal_export_folder(self, path: str):
@@ -2258,9 +2557,10 @@ class Api:
         """Copy the ticked files of the open backup, byte-for-byte, to a folder
         the user chose (typically a USB stick) - the files tab's sibling of the
         editor's ws_export, sharing its trust contract: the backup is never
-        written, the destination must not be (or sit inside, or look like) a
-        backup, and every file lands .part -> os.replace so a yanked stick
-        never leaves a half-written file pretending to be whole.
+        written (the destination rule is _guard_write_dest - not inside the
+        library, not at or inside the backup being read, no file landing in
+        it), and every file lands .part -> os.replace so a yanked stick never
+        leaves a half-written file pretending to be whole.
 
         Files go under ONE subfolder named after the robot (backup.json's word
         for it, else the caller's hint, else the folder name - `_ws_label`),
@@ -2282,20 +2582,10 @@ class Api:
             d = Path(dest).resolve()
         except OSError:
             raise ApiError("BAD_DEST", "could not resolve the extract folder")
-        if looks_like_backup(d):
-            raise ApiError(
-                "BAD_DEST",
-                "that folder looks like a backup - the viewer never writes into "
-                "a backup")
-        try:
-            r = Path(s.root).resolve()
-        except OSError:
-            r = Path(s.root)
-        if d == r or library._within(d, r):
-            raise ApiError(
-                "BAD_DEST",
-                "choose a folder outside this backup - the viewer never writes "
-                "into a backup")
+        # the session root - and, for an edited copy, the base backup its
+        # unedited files are read from
+        sources = self._ws_sources([Path(s.root)])
+        self._guard_write_dest(d, sources)
         lab = self._ws_label(Path(s.root), label)
         pairs: list[tuple[Path, str, Path]] = []   # (source, rel, target)
         seen: set[str] = set()
@@ -2308,7 +2598,9 @@ class Api:
             if p is None or not p.is_file():
                 raise ApiError("NOT_FOUND", f"file not found in the backup: {rel}")
             canon = s.rel(p)                       # index casing, posix
-            pairs.append((p, canon, d.joinpath(lab, *canon.split("/"))))
+            target = d.joinpath(lab, *canon.split("/"))
+            self._guard_write_target(target, sources)
+            pairs.append((p, canon, target))
         if not pairs:
             raise ApiError("NO_FILES", "nothing is selected to extract")
         written: list[str] = []
@@ -2703,21 +2995,10 @@ class Api:
             raise ApiError("BAD_DEST", "could not resolve the export folder")
         if not d.is_dir():
             raise ApiError("BAD_DEST", "the export folder does not exist")
-        if looks_like_backup(d):
-            raise ApiError(
-                "BAD_DEST",
-                "that folder looks like a backup - the viewer never writes into "
-                "a backup")
-        try:
-            r = Path(s.root).resolve()
-        except OSError:
-            r = Path(s.root)
-        if d == r or library._within(d, r):
-            raise ApiError(
-                "BAD_DEST",
-                "choose a folder outside the backup - the viewer never writes "
-                "into a backup")
+        sources = self._ws_sources([Path(s.root)])
+        self._guard_write_dest(d, sources)
         folder = ftpbackup._safe_name(str(label or ""))
+        self._guard_write_target(d / folder, sources)
         vouched = {rel.upper(): (rel, p) for rel, p in s.cvx_model_files()}
         outputs: list[tuple[Path, bytes]] = []
         parsed: dict[str, list] = {}        # each file read + parsed at most once
@@ -4462,6 +4743,9 @@ class Api:
         # pop-out titles); a robot_name parsed from the backup itself wins
         m.setdefault("robot_name", e.get("name", ""))
         m["backups"] = e.get("backups", [])
+        # the robot's edit history rides beside its backups (never inside the
+        # list): the date picker offers both, each labelled for what it is
+        m["edits"] = e.get("edits", [])
         m["current_path"] = str(p)
         # a camera carries its brand + IP so the viewer can offer "remote" (a live
         # CV-X screen-mirror, or the Matrox web UI) alongside its saved photos.

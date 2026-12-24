@@ -1,5 +1,60 @@
 # Changelog
 
+## unreleased
+- **Import programs from outside the library.** The working set's
+  **import…** button (or a drop of `.LS` files, or a whole folder, anywhere
+  on the workspace) brings programs in off a USB stick or a share — a
+  reference to copy from, a program to edit, one to diff against a robot's.
+  They are copied into the app's own data folder first, because the editor
+  re-reads a program's original bytes to apply its edits at export time: a
+  stick pulled out, or a file someone changes on it, must never move that
+  baseline. Each source folder becomes its own group, pilled "imported";
+  anything refused says why (a binary `.TP` has no listing to open, a report
+  dump like `ERRALL.LS` is not a program); the same file imported twice
+  adds no twin.
+- **Edits keep a history, beside the backups they change.** Programs
+  exported to a stick used to leave the editor: the next launch re-read each
+  one from its backup and the edits looked gone, with no way back to them.
+  Now **save** (ctrl+s) keeps each robot's edits as an *edited* entry in its
+  own history — a folder beside its backups (`<robot>\_edits\<date>\<time>\`)
+  holding just the edited `.LS` files, ready to copy to a stick, and an
+  `edit.json` saying which backup they are layered on, when, by whom, and an
+  optional note. Every entry is complete against its backup (saving on top of
+  an earlier one carries it forward), so one folder always holds everything
+  that differs; a program edited back to the backup's own bytes is dropped,
+  and saving what the history already holds is refused rather than stacked.
+  The export dialog's **autosave** box (on by default) keeps the same entry
+  when the files go to a stick. The robot's date picker lists edited entries
+  beside its backups; opening one shows that backup with the edited programs
+  swapped in, and says "edited" on the tab, across the overview and on every
+  edited program — it is never a backup: latest, stale-backup warnings,
+  cleanup, the health scan and the backup export never see it, and cleanup
+  will not stage a backup an edit is layered on. "vs" in the picker compares
+  an edited entry with its backup. Imported programs have no robot history
+  to join and say so. And edits exported or saved now survive a restart.
+- **A point is one thing everywhere — and renumber.** A program names each
+  point twice: every line using it says `P[3:APPROACH]`, and its `/POS`
+  record keeps the taught position under the same number. Change the comment
+  or the number in the details panel and every line using that point changes
+  with it; change one on a line and, once the caret leaves that line, the
+  panel and every other line follow (renumbering onto a number that is
+  already another point just points that line there, the way the pendant
+  does). **renumber** does what the pendant's does: 1, 2, 3… in the order
+  the program first uses each point, a point used on several lines keeps one
+  number, and every point keeps its own position data. Points no line uses
+  are listed separately and kept. Every change is one undo step, and ctrl+z
+  brings back the numbers AND which position data each belongs to. The
+  export writes the lines and the `/POS` records renamed together, the
+  position data byte for byte, in the order the controller writes them.
+- **Export to a stick that already holds robot files.** Export, the files
+  tab's extract and the STL export refused any folder that merely looked
+  like a backup — which, on a stick full of earlier exports, was every
+  folder. Now they refuse only a folder inside the library (the next scan
+  would read the copy as a backup) or inside a backup being copied from, and
+  any single file that would land inside one; everything lands in its own
+  robot-named folder as before, and the summary says which files replaced
+  ones already there.
+
 ## v1.7.1 — the app boots whole again, the camera wall pops out into boxes and a window of its own, a picker chooses what the wall shows, and global-5 robots back up over http
 - **Every boot now loads every file — and says so when one does not.** v1.7
   came up half-built on most launches: a blank library, a settings dialog

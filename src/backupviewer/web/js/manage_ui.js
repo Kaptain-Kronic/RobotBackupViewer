@@ -570,9 +570,11 @@
         var REASONS = {
           pinned: "pinned", offline: "offline", latest: "latest", kept: "kept",
           only: "only backup", last: "last trace", undated: "undated",
+          base: "edit base",
         };
         var REASON_TIPS = {
           pinned: "exempt until unpinned",
+          base: "an edited copy in this robot's history is layered on this backup",
           offline: "folder unreachable right now (offline drive?)",
           latest: "old but latest — take a fresh backup first",
           kept: "within the newest " + keep + " completed",

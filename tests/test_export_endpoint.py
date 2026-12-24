@@ -242,12 +242,43 @@ def test_export_refuses_dest_at_or_inside_any_backup(api, two_robots, tmp_path):
     assert _err(api.ws_export(edits, str(b / "sub"))) == "BAD_DEST"
 
 
-def test_export_refuses_backup_looking_dest(api, two_robots, tmp_path):
+def test_export_accepts_a_stick_that_already_holds_robot_files(api, two_robots, tmp_path):
+    """The field case: a stick full of earlier exports LOOKS like a backup,
+    and refusing every such folder was always wrong. The export lands in its
+    own robot subfolder, and a file it replaces is reported, never silent."""
     a, _ = two_robots
-    dest = tmp_path / "looks_like_a_backup"
-    dest.mkdir()
-    (dest / "SOME.LS").write_bytes(b"/PROG X\r\n/END\r\n")
-    assert _err(api.ws_export([{"root": str(a), "file": PROG}], str(dest))) == "BAD_DEST"
+    stick = tmp_path / "stick"
+    stick.mkdir()
+    (stick / "SOME.LS").write_bytes(b"/PROG X\r\n/END\r\n")
+    got = _ok(api.ws_export([{"root": str(a), "file": PROG}], str(stick)))
+    assert got["files"] == ["RB010R01B01/" + PROG] and got["replaced"] == []
+    assert (stick / "SOME.LS").read_bytes() == b"/PROG X\r\n/END\r\n"   # untouched
+    again = _ok(api.ws_export([{"root": str(a), "file": PROG}], str(stick)))
+    assert again["replaced"] == ["RB010R01B01/" + PROG]
+
+
+def test_export_refuses_a_folder_inside_the_library(api, two_robots, tmp_path, monkeypatch):
+    """Inside the library the next scan would read the export as a backup."""
+    a, _ = two_robots
+    lib = tmp_path / "library"
+    lib.mkdir()
+    monkeypatch.setattr("backupviewer.settings.library_root", lambda: str(lib))
+    edit = [{"root": str(a), "file": PROG}]
+    assert _err(api.ws_export(edit, str(lib))) == "BAD_DEST"
+    assert _err(api.ws_export(edit, str(lib / "Plant" / "sub"))) == "BAD_DEST"
+    assert not list(lib.rglob("*.LS"))
+
+
+def test_export_refuses_a_file_landing_inside_a_source(api, tmp_path):
+    """A destination that CONTAINS the backup being edited - the root of the
+    stick it was opened from - would route <dest>/<robot>/MAIN.LS straight
+    into it whenever the label matches its folder name."""
+    src = _mk(tmp_path / "stick" / "RB030R01B01", "RB030R01B01")
+    before = (src / PROG).read_bytes()
+    code = _err(api.ws_export([{"root": str(src), "file": PROG,
+                                "body": [{"text": "REPLACED"}]}], str(tmp_path / "stick")))
+    assert code == "BAD_DEST"
+    assert (src / PROG).read_bytes() == before
 
 
 def test_export_leaves_the_backups_untouched(api, two_robots, tmp_path):

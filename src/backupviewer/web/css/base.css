@@ -238,6 +238,8 @@ body.chrome-fused #chrome-top::after { opacity: 0; }
 /* the breadcrumb segment on the ACTIVE tab ("· io ▾"): where you are inside
    the backup, and the handle for the screens menu (backuptabs.js) */
 .stab-screen { color: var(--sub); font-size: 0.72em; white-space: nowrap; flex: none; }
+/* an edited copy from a robot's history, never a pulled backup (backuptabs.js) */
+.stab-edited { flex: none; font-size: 0.62em; padding: 0 0.45em; }
 .stab.active:hover .stab-screen { color: var(--text); }
 .stab-x {
   appearance: none; background: none; border: none;

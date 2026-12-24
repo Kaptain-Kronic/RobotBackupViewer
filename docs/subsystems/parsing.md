@@ -17,7 +17,13 @@ motion-instruction reader behind the 3D view's program playback — and with
 now share. §4 updated 2026-09-11, the positions slice: extended axes (a
 rail's E1) are read from both `.LS` representations and from POSREG.VA,
 kept as `ext` beside the six joints — the shapes were corpus-measured on the
-real rail robots that day.*
+real rail robots that day. §3, §4, §5 (invariant 11) and the closing list
+updated 2026-09-29, the edit-history + point-tracking slice (on top of
+`d8b6262`): the session opens an EDITED COPY (`edits.py`) as its base backup
+with the carried programs layered over it, `find_backup_roots` never
+descends a robot's reserved `_edits/`, and `ls_edit.apply_point_map`
+renumbers/re-comments `/POS` records for the editor's point tracking and
+RENUMBER.*
 
 Covers: src/backupviewer/session.py, src/backupviewer/parsers/__init__.py,
 src/backupviewer/parsers/alarms.py, src/backupviewer/parsers/callgraph.py,
@@ -155,6 +161,9 @@ backup folder (read-only evidence — nothing here ever writes into it)
    │   classify: .LS by CONTENT not name    /PROG -> program; report header
    │            KAREL = .VA + same-stem .VR twin, first section == stem
    │   detect: keyence / matrox / maintenance data / MD / all-of-the-above
+   │   an EDITED COPY (edit.json, edits.py): the walk is its BASE backup;
+   │   then each carried .LS replaces every base file of that name
+   │   (session._layer_edit); the kind is judged BEFORE the layering
    │
    s.text(name) ── parsers.* (pure) ──> dict   cached via s.cached(key, build)
    │                                           per-key lock: two concurrent JS
@@ -227,6 +236,7 @@ verified* — or an honest **assumed**. The evidence tags:
 | `.LS` is a program ⇔ content starts `/PROG`; otherwise a report dump whose first line is `<NAME>.LS  Robot Name <host> <date>` — the name tells you nothing | `session.py:9-11,229-252`; how ERRALL.LS et al. are told apart from TP source |
 | A KAREL program = binary `<stem>.VR` + text `<stem>.VA` twin whose first record's section equals the stem (excludes shared dumps like NUMREG.VA) | `session.py:254-276` |
 | `!` lines are comments, `//` lines are remarked-out instructions; the robot executes **neither**, and `//CALL` ships fleet-wide as a deliberate standard | field fact, `callgraph.py:41-46`; counting `//CALL` produced false broken-call flags (§6) |
+| A point is named twice: `P[n:comment]` on every line using it, `P[n:"comment"]{` on its `/POS` record — and the taught data lives ONLY in the record. So a renumber moves heads and never data; a `!` line's `P[3]` is text, a `//` remarked motion keeps its point | `ls_edit.apply_point_map` (heads renamed, data byte-exact, records re-sorted by number when any moved); the pendant's RENUMBER semantics — first-use order, a shared point keeps one number, data follows — are Cody's field description (2026-09-29), **not** corpus-measured |
 
 ### `.VA` dumps (the `va.py` engine)
 
@@ -391,6 +401,16 @@ What must stay true, and what breaks if it doesn't:
     would mean a bridge call per orbit tick); since `c502ad5`,
     `tests/ui_fk_probe.py` holds the twins equal within 1e-6 per matrix
     cell across builtin chains (measured agreement ~1e-13; §8 item 2).
+11. **An edited copy is layered, never mistaken for a backup.** A folder
+    with a `backupviewer-edit` `edit.json` opens as its base backup plus the
+    carried programs (`manifest()["edit"]` says so, for every screen to show);
+    the backup's kind is judged on the base before any program is swapped
+    in (shadowing a dump folder's only listing once demoted "maintenance
+    data" to "MD"); a carried program replaces EVERY base file of its name —
+    a controller knows a program by name, so a stale second copy in `md_ls/`
+    would be a second answer. `find_backup_roots` never descends `_edits/`
+    and refuses an edit set handed in as a root, so no walker (library scan,
+    drop import) can read one as a pull.
 
 ## 6. Traps paid for
 
@@ -644,6 +664,14 @@ The honest tail, per the template. Later subsystem docs: end with yours.
   claim above that rests on it is scoped to the field that was typed, and the
   parameter map, the per-tool ownership of names and scripts, and the meaning of
   every slot nobody touched stay open (§8 items 10–11).
+- **RENUMBER parity with the pendant** (added 2026-09-29). The editor's
+  renumber follows Cody's description of the pendant's own; tests prove the
+  rule as described (first use, shared points share, data follows, `!` lines
+  untouched). Unproven on hardware: whether the pendant renumbers points
+  inside `//` remarked motion lines too (the editor does, so a remark never
+  strands its data), and whether a controller load accepts `/POS` records
+  re-sorted by number (the order the controller itself writes; `.LS` loading
+  has otherwise proven liberal).
 - **Behaviour on a genuinely malformed `.VA`/`.DG`** (truncated mid-record,
   binary garbage) — the parsers are written tolerant (skip/unparsed/verbatim
   branches) and `alarms`/`summary_dg` state it, but no test feeds them

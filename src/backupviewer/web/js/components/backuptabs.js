@@ -29,7 +29,7 @@
   }
 
   BV.session = {
-    list: [],          /* {sid, robotId, label, lastHash} in display order */
+    list: [],          /* {sid, robotId, label, edited, lastHash} in display order */
     currentSid: null,
 
     /* adopt a freshly opened backup's manifest into the strip (the server
@@ -39,11 +39,13 @@
       if (!m || !m.sid) return;
       var t = find(m.sid);
       if (!t) {
-        t = { sid: m.sid, robotId: m.robot_id || null, label: labelOf(m), lastHash: null };
+        t = { sid: m.sid, robotId: m.robot_id || null, label: labelOf(m),
+              edited: !!m.edit, lastHash: null };
         BV.session.list.push(t);
       } else {
         t.robotId = m.robot_id || t.robotId;
         t.label = labelOf(m);
+        t.edited = !!m.edit;
       }
       BV.session.currentSid = m.sid;
       render();
@@ -57,6 +59,7 @@
       t.sid = m.sid;
       t.robotId = m.robot_id || t.robotId;
       t.label = labelOf(m);
+      t.edited = !!m.edit;
       BV.session.currentSid = m.sid;
       render();
     },
@@ -266,6 +269,14 @@
       var el = BV.el("div", { class: "stab" + (active ? " active" : ""), title: t.sid });
       el.dataset.sid = t.sid;
       el.appendChild(BV.el("span", { class: "stab-label" }, BV.esc(t.label)));
+      /* an edited copy from the robot's history, never a pulled backup - the
+         strip says so on every tab that shows one */
+      if (t.edited) {
+        var ed = BV.pill.node("edited", "acc");
+        ed.classList.add("stab-edited");
+        ed.title = "an edited copy from this robot's history - not a backup";
+        el.appendChild(ed);
+      }
       if (active && screenLabel) {
         el.appendChild(BV.el("span", { class: "stab-screen",
           title: "screens (1-9, 0, -, =)" }, "· " + BV.esc(screenLabel) + " ▾"));

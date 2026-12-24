@@ -1322,9 +1322,14 @@ def probe(window):
               bool(js(window, "document.querySelector('#cube-edit .cube-badge').classList.contains('dirty')")))
         js(window, "BV.workspace.rename(BV.workspace.entries()[0].id, '')")
         time.sleep(0.5)
-        check("rename.clear_disables_export",
-              bool(js(window, "document.querySelector('.toolbar-slot .btn.primary').disabled"))
-              and js(window, "BV.workspace.pendingCount()") == 0)
+        # clearing the rename un-pends it; export stays offered exactly while
+        # something still differs from its source - the edits exported above
+        # still do, and "exported once" must never mean "can't export again"
+        check("rename.clear_unpends_and_export_tracks_changes",
+              js(window, "BV.workspace.pendingCount()") == 0
+              and bool(js(window, """document.querySelector('.toolbar-slot .btn.primary')
+                                     .disabled === (BV.workspace.changedCount() === 0)""")),
+              f"(changed={js(window, 'BV.workspace.changedCount()')!r})")
 
         # ---- THE trust contract ----
         for robot in ROBOTS:

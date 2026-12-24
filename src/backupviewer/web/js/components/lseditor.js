@@ -47,8 +47,10 @@
    touches) one line up or down - a text-space edit like the gap-boundary
    delete, so gaps/undo/caret all stay coherent.
 
-   BV.lsEditor(host, {text, onChange})
-     -> {el, code, getText, setText, focusLine, setGaps, lineTop} */
+   BV.lsEditor(host, {text, onChange, meta?})
+     -> {el, code, getText, setText, focusLine, setGaps, lineTop, caretLine,
+         replaceSelection, applyText, touchMeta}
+   meta = {get, set}: state that rides every undo step with the text. */
 (function () {
   "use strict";
 
@@ -252,12 +254,19 @@
 
     var hist = [], histAt = -1, lastPush = 0, lastWasTyping = false;
 
+    /* opts.meta = {get() -> snapshot, set(snapshot, text)}: state that must
+       travel WITH the text through undo/redo. The workspace keeps its point
+       table here - after a renumber, ctrl+z has to bring back the old numbers
+       AND which position data each belongs to, never one without the other. */
+    var meta = (opts && opts.meta) || null;
+
     function pushHistory(coalesce) {
       var caret = caretOffsets();
       var entry = {
         t: lastText,
         s: caret ? caret.start : lastText.length,
         e: caret ? caret.end : lastText.length,
+        m: meta ? meta.get() : null,
       };
       if (histAt >= 0 && hist[histAt].t === entry.t) {
         hist[histAt] = entry;                   /* caret-only change */
@@ -284,6 +293,7 @@
       updateGutter(entry.t.split("\n").length);
       setSelection(entry.s, entry.e);
       lastWasTyping = false;
+      if (meta && entry.m !== null && entry.m !== undefined) meta.set(entry.m, entry.t);
       if (opts && opts.onChange) opts.onChange(entry.t);
     }
 
@@ -501,6 +511,31 @@
       return true;
     }
 
+    /* a programmatic whole-text change as ONE undoable step (a renumber, a
+       point renamed from the details panel). Unlike setText, the history
+       survives: ctrl+z brings the previous text - and its meta - back. */
+    function applyText(t) {
+      t = t || "";
+      if (t === (lastText === null ? getText() : lastText)) return false;
+      var caret = caretOffsets();
+      code.innerHTML = buildHtml(t);
+      lastText = t;
+      lastCount = -1;
+      updateGutter(t.split("\n").length);
+      if (caret) setSelection(Math.min(caret.start, t.length), Math.min(caret.end, t.length));
+      lastWasTyping = false;
+      pushHistory(false);
+      if (opts && opts.onChange) opts.onChange(t);
+      return true;
+    }
+
+    /* the meta changed without the text (a point renamed where no other
+       line referenced it): re-snapshot the CURRENT history entry, so undo
+       and redo keep text and meta paired */
+    function touchMeta() {
+      if (meta && histAt >= 0) hist[histAt].m = meta.get();
+    }
+
     setText((opts && opts.text) || "");
 
     return {
@@ -513,6 +548,8 @@
       lineTop: lineTop,        /* 1-based line -> px offset inside the scroller */
       caretLine: caretLine,    /* 1-based caret line (text space), or null */
       replaceSelection: replaceSelection,  /* plain-text splice at the selection */
+      applyText: applyText,    /* whole-text change as one undoable step */
+      touchMeta: touchMeta,    /* re-snapshot opts.meta into the current step */
     };
   };
 })();

@@ -550,9 +550,53 @@ In progress (claimed 2026-07-23, first slices building on main):
   are save-time state, so `DI[10:OFF:Comment]` vs `DI[10:Comment]` reads
   "display-only", never "changed". One shared renderer (`BV.pdiffView`)
   serves both plus the #pdiff tab.
+- ✅ **Import from outside the library** (2026-09-29) — the working set's
+  **import…** button, or a drop of `.LS` files or a folder on the workspace,
+  brings programs in from a USB stick or a share. They are COPIED into the
+  app's own data folder first (a pulled stick, or a file changed on it, must
+  never move an open editor's baseline), land as their own group pilled
+  "imported", and every refusal says why (a binary `.TP`, a report dump, not a
+  program). Re-importing the same file adds no twin.
+- ✅ **Edit history — edited copies beside the backups** (2026-09-29) —
+  **save** (ctrl+s) records each robot's edits as an *edited* entry under its
+  reserved `_edits/<date>/<time>/`: the edited `.LS` files flat (the folder a
+  tech copies to a stick) plus an `edit.json` naming the ONE dated backup
+  they are layered on, when, by whom and an optional note. Every copy is
+  complete against its backup (a save on top of an earlier one carries it
+  forward), programs back to the backup's own bytes are dropped, and a
+  re-save of what history already holds is refused rather than stacked.
+  Export's **autosave** box (on by default) records the same thing. The
+  robot's date picker lists edited copies beside its backups; opening one is
+  the backup with those programs swapped in, labelled "edited" on the tab,
+  the overview banner and each program. Edited copies are never backups
+  (`edits[]`, never `backups[]`), and cleanup protects the backup one is
+  layered on. This resolves the "edits-workspace schema" spike below.
+  Edits made in the workspace also survive a restart now even after an
+  export (they used to be dropped, so the next launch re-read the backup).
+- ✅ **Point tracking + RENUMBER** (2026-09-29) — a program names each point
+  twice (every line's `P[n:comment]`, its `/POS` record's
+  `P[n:"comment"]`); the workspace keeps one table joining them. A comment or
+  number changed in the details panel or on a line changes everywhere (a line
+  commits when the caret leaves it; a number moved onto an existing point
+  re-points just that line, as the pendant does), **renumber** does what the
+  pendant's does (first-use order, shared points share, data follows), undo
+  restores numbers and data together, and the export renames the `/POS`
+  records to match, data byte-exact.
+- ✅ **Export destination rule** (2026-09-29) — refusing any folder that
+  merely *looked* like a backup blocked every stick of earlier exports
+  (field-reported as always wrong). Now only a folder inside the library or
+  inside a backup being copied from is refused, plus any single file that
+  would land inside one; the export says which files it replaced.
 - 📋 Next in this lane: insert-CALL picker (pick a real program/macro from
   the backup), then validation/autocomplete against the backup's own IO and
-  register tables.
+  register tables. Small follow-ups of the history slice: attach an imported
+  program to a robot's history, carry `_edits/` through a robot MERGE and a
+  drop-import (both leave them where they were today — never lost, just not
+  moved), and an "edited since its last backup" marker on library rows.
+- ❓ **Hardware questions the slice raised:** does a controller load accept
+  `/POS` records re-sorted by number after a renumber (the order it writes
+  itself), and does the pendant's own RENUMBER touch points in `//` remarked
+  lines (the editor's does, so a remark never strands its data)?
 - 📋 **The deploy half has no code yet.** Edited `.LS` export is built (one
   folder per robot, never into a backup); the register/PR/frame APPLY
   program, the USB bundle's manifest + pendant checklist, live comment push
@@ -560,9 +604,11 @@ In progress (claimed 2026-07-23, first slices building on main):
 
 Decided principles (these are settled — build against them):
 
-- 📋 **Never soil the backup.** Backups stay read-only evidence; edits live in
+- ✅ **Never soil the backup.** Backups stay read-only evidence; edits live in
   a sibling workspace (overlay). The review-your-edits screen is the existing
-  compare engine pointed at original vs overlay.
+  compare engine pointed at original vs overlay. Built 2026-09-29 as the edit
+  history: an edited copy is an overlay folder beside the backups, layered on
+  one of them, and "vs" in the date picker compares the two.
 - 📋 **Apply paths, not binaries.** Programs export as edited `.LS` (text).
   Register/PR/frame values export as a generated one-shot APPLY program of
   literal assignments — reviewable on the pendant, version-proof. Comments
@@ -586,7 +632,8 @@ Decided principles (these are settled — build against them):
   knowledge or a Roboguide spike before building.
 - ❓ Open spikes: ASCII-upload option coverage on real fleets, the web comment
   hook's availability per controller generation, macro-table writability
-  inventory, edits-workspace schema.
+  inventory. (The edits-workspace schema was settled 2026-09-29 by the edit
+  history - `edits.py`.)
 
 ## Foundations — not features, still claimable
 

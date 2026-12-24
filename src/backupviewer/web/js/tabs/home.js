@@ -3379,7 +3379,12 @@
      from navigating to a dropped folder. */
   document.addEventListener("dragover", function (e) { e.preventDefault(); });
   document.addEventListener("drop", function (e) { e.preventDefault(); });
-  BV.importDrop = function () {
+  /* a screen that takes drops itself registers under its route - the edit
+     workspace imports dropped .LS programs (edit.js) - and wins over the hint */
+  BV.dropHandlers = BV.dropHandlers || {};
+  BV.importDrop = function (paths) {
+    var h = BV.dropHandlers[location.hash.split("/")[0]];
+    if (h && !BV.modalOpen()) { h(paths); return; }
     BV.toast("to import a backup: + add robot → import backup folder");
   };
   var _importDropHint = BV.importDrop;

@@ -26,7 +26,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import settings
+from . import edits, settings
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +101,11 @@ def _normalize(entry: dict) -> dict:
     e["favorite"] = bool(e.get("favorite", False))
     backups = e.get("backups")
     e["backups"] = backups if isinstance(backups, list) else []
+    # the robot's EDIT HISTORY (edits.py): disk-derived like backups[], and
+    # deliberately a separate list - nothing that reads backups[] (latest,
+    # staleness, retention, export, the health scan) may ever see an edit
+    eds = e.get("edits")
+    e["edits"] = eds if isinstance(eds, list) else []
     aliases = e.get("aliases")
     e["aliases"] = aliases if isinstance(aliases, list) else []
     return e
@@ -502,6 +507,23 @@ def register_backup(match: dict, backup: dict, *, latest_path: str = "") -> dict
         return e
 
 
+def refresh_robot_edits(robot_dir) -> dict | None:
+    """Re-read one robot folder's edit history into the entry that owns it
+    (history_root IS that folder), after the app wrote a new edit set - the
+    same disk read a scan would do, for one robot, so the save needs no
+    rescan. Returns the entry, or None when no entry owns the folder (the
+    next scan adopts it). Touches edits[] only: backups[], latest_path and
+    last_backup are exactly as they were - an edit is not a backup."""
+    with _LOCK:
+        data = load()
+        e = _entry_for_folder(data, robot_dir)
+        if e is None:
+            return None
+        e["edits"] = edits.scan_robot_edits(robot_dir)
+        _write(data)
+        return e
+
+
 # -- robot.json sidecar (portable id + config) -----------------------------------
 # The library.json index is local + per-machine. To let a copied folder tree
 # carry its robots to another PC, we drop a robot.json at each robot folder
@@ -710,7 +732,13 @@ def scan_signature(root: str | Path) -> str:
             except OSError:
                 continue
             h.update(f"{de.path}|{st.st_mtime_ns}".encode("utf-8", "replace"))
-            if depth + 1 < 4 and name.lower() != "latest":
+            if name.lower() == edits.EDITS_NAME:
+                # a robot's edit history sits one level deeper than its dated
+                # snapshots: hash its DATE folders too, so a set added or
+                # removed on a day that already had one still moves the
+                # signature (NTFS bumps only the direct parent's mtime)
+                stack.append((Path(de.path), 3))
+            elif depth + 1 < 4 and name.lower() != "latest":
                 stack.append((Path(de.path), depth + 1))
     return h.hexdigest()
 
@@ -764,6 +792,7 @@ def _favorite_preview(e: dict) -> dict | None:
         "notes": e.get("notes", ""), "history_root": str(d),
         "hidden": bool(e.get("hidden")), "favorite": True,
         "backups": snaps,
+        "edits": edits.scan_robot_edits(d),
     }
     newest = _pick_latest(snaps)
     g["latest_path"] = newest["path"] if newest else ""
@@ -804,8 +833,21 @@ def _scan_disk(root: Path, stats: dict | None = None, progress=None, expect: int
             _tick("finding backup folders… %d found" % n)
 
     _tick("finding backup folders…")
-    for snap in session.find_backup_roots(root, stats=stats,
-                                          on_root=_on_root if progress else None):
+    # every robot folder's reserved _edits child, collected by the walk as it
+    # passes over it (never descended - an edited copy is not a backup), so
+    # only robots that HAVE an edit history pay anything to read it
+    edit_dirs: list = []
+    roots = session.find_backup_roots(root, stats=stats,
+                                      on_root=_on_root if progress else None,
+                                      edit_dirs=edit_dirs)
+    has_edits = {os.path.normcase(str(d.parent)) for d in edit_dirs}
+
+    def _edits_of(robot_dir: Path) -> list:
+        if os.path.normcase(str(robot_dir)) not in has_edits:
+            return []
+        return edits.scan_robot_edits(robot_dir)
+
+    for snap in roots:
         if _is_latest_mirror(snap, root) or _is_staged(snap, root):
             continue                # mirror = copy of a dated snap; _staged = awaiting deletion
         meta = _read_json(snap / "backup.json")
@@ -840,6 +882,7 @@ def _scan_disk(root: Path, stats: dict | None = None, progress=None, expect: int
                 "notes": rjson.get("notes", "") or "",
                 "aliases": list(rjson.get("aliases", []) or []),
                 "history_root": str(robot_dir), "_snaps": [],
+                "edits": _edits_of(robot_dir),
             }
             groups[key] = g
         elif str(robot_dir) != g["history_root"]:
@@ -872,7 +915,8 @@ def _scan_disk(root: Path, stats: dict | None = None, progress=None, expect: int
     empty_lines: list = []
 
     def _skip_name(n: str) -> bool:
-        return (n.endswith((".__part", ".__tmp")) or n.lower() in ("latest", STAGED_NAME)
+        return (n.endswith((".__part", ".__tmp"))
+                or n.lower() in ("latest", STAGED_NAME, edits.EDITS_NAME)
                 or bool(_DATE_RE.match(n)) or bool(_TIME_RE.match(n)))
 
     def _dir_children(d: Path) -> list:
@@ -902,6 +946,9 @@ def _scan_disk(root: Path, stats: dict | None = None, progress=None, expect: int
             "notes": rj.get("notes", "") or "",
             "aliases": list(rj.get("aliases", []) or []),
             "history_root": str(c), "_snaps": [],
+            # a robot whose every backup was staged can still carry edits -
+            # listed (their base reads missing), never silently dropped
+            "edits": _edits_of(c),
         }
         if on_entry is not None:
             on_entry(_finalize_group(groups[key]))     # skeleton robots stream too
@@ -952,6 +999,7 @@ def _apply_disk(e: dict, disk: dict) -> None:
     old identity is remembered as an alias. The overlay (user edits) wins for
     config, filled only where empty."""
     e["backups"] = disk["backups"]
+    e["edits"] = disk.get("edits") or []
     e["latest_path"] = disk["latest_path"]
     e["history_root"] = disk["history_root"]
     if disk.get("last_backup"):
@@ -998,6 +1046,12 @@ def _union_disk(e: dict, disk: dict) -> int:
             have.add(b.get("path"))
             added += 1
     e["backups"].sort(key=lambda b: b.get("taken", ""), reverse=True)
+    have_ed = {x.get("path") for x in e.get("edits", []) or []}
+    for x in disk.get("edits", []) or []:
+        if x.get("path") not in have_ed:
+            e.setdefault("edits", []).append(x)
+            have_ed.add(x.get("path"))
+    e.setdefault("edits", []).sort(key=lambda x: x.get("created", ""), reverse=True)
     newest = _pick_latest(e["backups"])
     if newest:
         e["latest_path"] = newest["path"]
@@ -1405,6 +1459,7 @@ def _rebuild_backups(e: dict, robot_dir, root) -> None:
     out = dated + extra
     out.sort(key=lambda b: b.get("taken", ""), reverse=True)
     e["backups"] = out
+    e["edits"] = edits.scan_robot_edits(robot_dir)
     newest = _pick_latest(out)
     e["latest_path"] = newest["path"] if newest else ""
     e["last_backup"] = _when(newest) if newest else \
@@ -1614,6 +1669,8 @@ def relocate_robot(robot_id: str, plant: str, line: str, robot: str) -> dict:
         raise ValueError("'Latest' is reserved (it names the mirror folder)")
     if STAGED_NAME in (plant.lower(), line.lower(), robot.lower()):
         raise ValueError("'_staged' is reserved (it names the cleanup staging folder)")
+    if edits.EDITS_NAME in (plant.lower(), line.lower(), robot.lower()):
+        raise ValueError("'_edits' is reserved (it names a robot's edit history folder)")
     with _LOCK:
         data = load()
         e = next((x for x in data["robots"] if x.get("id") == robot_id), None)
@@ -1747,6 +1804,8 @@ def retention_verdicts(robots: list, days: int, keep: int, now: str = "") -> lis
                   without that, every robot's fresh latest would flood the
                   protected fold):
           pinned    the human said keep, forever
+          base      an edited copy in the robot's history is layered on it
+                    (edits.py) - staging it would strand that edit set
           offline   record is stale (folder unreachable - disconnected drive?)
           undated   no taken stamp - age unprovable, so never a candidate
           only      a robot's sole snapshot when it is a PARTIAL, any age
@@ -1781,6 +1840,10 @@ def retention_verdicts(robots: list, days: int, keep: int, now: str = "") -> lis
         if not backups:
             continue
         pins = {p for p in (e.get("pins") or []) if p}
+        # the backups an edit set is layered on (compared normalized: both
+        # sides come from the same walk, but case/separators must not decide)
+        bases = {os.path.normcase(os.path.normpath(x["base"]))
+                 for x in (e.get("edits") or []) if x.get("base")}
         completed = [b for b in backups if not b.get("partial")]
         latest_taken = completed[0].get("taken", "") if completed else ""
         keep_taken = {b.get("taken", "") for b in completed[:keep]}
@@ -1800,6 +1863,8 @@ def retention_verdicts(robots: list, days: int, keep: int, now: str = "") -> lis
             old = bool(cutoff) and bool(taken) and taken < cutoff
             if item["pinned"]:
                 verdict, reason, warn = "protected", "pinned", False
+            elif b.get("path") and os.path.normcase(os.path.normpath(b["path"])) in bases:
+                verdict, reason, warn = "protected", "base", False
             elif b.get("stale"):
                 verdict, reason, warn = "protected", "offline", False
             elif not taken:

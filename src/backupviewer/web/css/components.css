@@ -697,6 +697,28 @@ button.btn.primary:hover { color: var(--bg); filter: brightness(1.08); }
 .ws-prog .rm { opacity: 0; padding: 0 0.15rem; border-radius: 3px; color: var(--sub); }
 .ws-prog:hover .rm { opacity: 0.6; }
 .ws-prog .rm:hover { opacity: 1; background: color-mix(in srgb, var(--error) 35%, transparent); }
+/* a group that is not a plain library backup says what it is: an edited copy
+   from a robot's history, an import from a stick, a folder that is gone */
+.ws-robot-h .ws-src { flex: none; font-size: 0.66rem; }
+
+/* save to history / export's autosave (edit.js) */
+.ws-save-row { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.2rem 0; font-size: 0.84rem; }
+.ws-save-row .nm { font-family: var(--font-mono); color: var(--accent); }
+.ws-save-row .n { color: var(--sub); font-size: 0.78rem; }
+.ws-save-row .why { margin-left: auto; color: var(--sub); font-size: 0.78rem; text-align: right; }
+.ws-save-row.off .nm { color: var(--sub); }
+.ws-save-row.off .why { color: var(--warn); }
+.ws-note {
+  width: 100%; box-sizing: border-box; margin-top: 0.6rem;
+  font-family: var(--font-mono); font-size: 0.82rem;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--edge); border-radius: 0.3rem; padding: 0.3rem 0.5rem;
+}
+.ws-autosave { display: flex; gap: 0.45rem; align-items: center; margin-top: 0.9rem; font-size: 0.84rem; cursor: pointer; width: fit-content; }
+.ws-hist { margin: 0.3rem 0 0; font-size: 0.82rem; }
+.ws-hist.err { color: var(--error); }
+.ws-imp-row { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.1rem 0; font-size: 0.8rem; }
+.ws-imp-row .nm { font-family: var(--font-mono); flex: none; }
 
 /* min-height:0 is load-bearing: .ws-work went COLUMN for the diff dock, which
    made this the main axis - without it the automatic minimum is the content
@@ -867,6 +889,22 @@ button.btn.primary:hover { color: var(--bg); filter: brightness(1.08); }
 .edpos-grid .cell span { color: var(--sub); font-size: 0.72rem; min-width: 1.4em; }
 .edpos-grid .cell input { width: 100%; }
 .edpos input.err { border-color: var(--error); }
+/* one point: P[ n ] comment · uses (the number writes through to every line) */
+.edpos .edpos-p { gap: 0.15rem; }
+.edpos .edpos-p .pid + input.edpos-num { margin: 0 0.05rem; }
+.edpos .edpos-p input.edpos-num {
+  flex: none; width: 4.2ch; text-align: center; font-family: var(--font-mono);
+  color: var(--accent); padding-left: 0.1rem; padding-right: 0.1rem;
+}
+.edpos .edpos-p input:not(.edpos-num) { margin-left: 0.4rem; }
+.edpos .edpos-p .uses { flex: none; color: var(--sub); font-size: 0.7rem; white-space: nowrap; margin-left: 0.35rem; }
+.edpos .edpos-p.nodata .pid, .edpos .edpos-p.nodata input.edpos-num { color: var(--warn); }
+.edpos .edpos-none { color: var(--sub); font-size: 0.74rem; margin: 0 0 0.3rem 0.4rem; }
+.edpos .edpos-sec {
+  margin: 0.8rem 0 0.1rem; padding-top: 0.4rem; color: var(--sub); font-size: 0.72rem;
+  border-top: 1px solid var(--edge-soft);
+}
+.edpos h3 .edpos-renumber { float: right; padding: 0.05rem 0.5rem; font-size: 0.7rem; }
 .code-line { display: flex; padding: 0 0.9rem; min-height: 1.4em; font-family: var(--font-mono); }
 .code-line:hover { background: color-mix(in srgb, var(--sub-alt) 18%, transparent); }
 .code-line .ln {
@@ -941,6 +979,23 @@ button.btn.primary:hover { color: var(--bg); filter: brightness(1.08); }
 }
 .ov-chip .k { color: var(--sub); }
 .ov-chip .v { color: var(--accent); font-weight: 600; }
+/* an edited copy is open (overview.js editBanner): said before anything else */
+.ov-edit-banner {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline;
+  margin: 0 1.25rem 0.8rem; padding: 0.55rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--bg2));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg2));
+  font-size: 0.84rem;
+}
+.ov-edit-banner .pill { flex: none; }
+.ov-edit-banner .txt { flex: 1; min-width: min(18rem, 100%); overflow-wrap: break-word; }
+.ov-edit-banner .err { color: var(--error); }
+.ov-edit-banner .note {
+  flex-basis: 100%; color: var(--text); font-family: var(--font-mono); font-size: 0.8rem;
+  white-space: pre-wrap; overflow-wrap: break-word;
+  border-left: 2px solid var(--accent); padding-left: 0.6rem;
+}
 
 /* MH valves tab: gripper NAME shown verbatim (it's a robot comment) - selectable,
    mixed-case, larger, colored (overrides the lowercase/dim/no-select card title);

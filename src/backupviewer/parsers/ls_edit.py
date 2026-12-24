@@ -310,6 +310,90 @@ def apply_positions(suffix: str, edits: list[dict]) -> str:
     return "".join(lines)
 
 
+_P_HEAD_SPLIT = re.compile(r'^(P\[\d+(?::"[^"]*")?\])(\s*\{.*)$')
+
+
+def apply_point_map(suffix: str, points: list[dict]) -> str:
+    """Renumber and/or re-comment /POS records - the file half of the
+    editor's point tracking and of RENUMBER. Each item: {"from": the record's
+    ORIGINAL P number, "id": its number now, "comment": its comment now
+    ("" = none)}. Only the P[...] head of a record changes; every data line
+    travels with its head byte-exact, so a point keeps its taught position
+    whatever it is called. When any number changed, records are re-ordered by
+    number - the order the controller itself writes after its own RENUMBER.
+
+    Refuses (LsEditError): a `from` this /POS does not hold, a number below
+    1, a comment with a quote, and any result where two records would share
+    a number - two points must never collapse into one."""
+    if not points:
+        return suffix
+    pre: list[str] = []       # "/POS" and anything before the first record
+    recs: list[dict] = []
+    gap: list[str] = []       # lines outside any record, not yet placed
+    cur = None
+    for ln in suffix.splitlines(keepends=True):
+        raw, _eol = _split_eol(ln)
+        s = raw.strip()
+        if cur is not None:
+            cur["lines"].append(ln)
+            if s == "};":
+                cur = None
+            continue
+        hm = _P_HEAD.match(s)
+        if not hm:
+            gap.append(ln)
+            continue
+        # a stray line between records rides with the record above it
+        (recs[-1]["lines"] if recs else pre).extend(gap)
+        gap = []
+        cur = {"id": int(hm.group(1)), "comment": hm.group(3) or "", "lines": [ln]}
+        recs.append(cur)
+        if s.endswith("};"):
+            cur = None
+    if not recs:
+        raise LsEditError("this program has no /POS data to renumber")
+    post = gap                # "/END" and whatever follows the last record
+    by_id: dict[int, dict] = {}
+    for r in recs:
+        if r["id"] in by_id:
+            raise LsEditError(f"P[{r['id']}] appears twice in this program's /POS data")
+        by_id[r["id"]] = r
+    renumbered = False
+    for p in points:
+        try:
+            f, n = int(p.get("from")), int(p.get("id"))
+        except (TypeError, ValueError):
+            raise LsEditError(f"bad point change {p!r}")
+        if f not in by_id:
+            raise LsEditError(f"P[{f}] is not in this program's /POS data")
+        if n < 1:
+            raise LsEditError(f"P[{n}] is not a valid position number")
+        c = str(p.get("comment") or "")
+        if '"' in c or "\r" in c or "\n" in c:
+            raise LsEditError('a position comment cannot contain a quote (") or a line break')
+        r = by_id[f]
+        r["new"] = (n, c)
+        renumbered = renumbered or n != f
+    seen: set[int] = set()
+    for r in recs:
+        n = r["new"][0] if "new" in r else r["id"]
+        if n in seen:
+            raise LsEditError(f"two positions would both be P[{n}]")
+        seen.add(n)
+    for r in recs:
+        if "new" not in r:
+            continue
+        n, c = r["new"]
+        raw, eol = _split_eol(r["lines"][0])
+        lead = raw[:len(raw) - len(raw.lstrip())]
+        m = _P_HEAD_SPLIT.match(raw.strip())
+        head = f'P[{n}:"{c}"]' if c else f"P[{n}]"
+        r["lines"][0] = lead + head + m.group(2) + eol
+    if renumbered:
+        recs.sort(key=lambda r: r["new"][0] if "new" in r else r["id"])
+    return "".join(pre) + "".join("".join(r["lines"]) for r in recs) + "".join(post)
+
+
 def _splice_pos_field(raw: str, field: str, value) -> str | None:
     """Replace one field's value inside one physical /POS line; None when the
     field is not on this line. Only the value token changes."""

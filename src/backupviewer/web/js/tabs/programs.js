@@ -333,7 +333,12 @@
               if (!r.styles || !r.styles.length) return "";
               return '<span class="accent" title="style ' + r.styles.join(", ") + '">★</span>';
             } },
-          { key: "name", label: "program", width: 150, accent: true },
+          { key: "name", label: "program", width: 150, accent: true, render: function (r) {
+              /* an edited copy's own program (the rest are its base backup's) */
+              return BV.esc(r.name) + (r.edited
+                ? ' <span class="pill acc" title="edited in this copy - the base backup holds the original">edited</span>'
+                : "");
+            } },
           { key: "comment", label: "comment", grow: true, render: function (r) {
               return r.comment ? BV.esc(r.comment) : '<span class="dim">—</span>'; } },
           { key: "prog_type", label: "type", width: 118, dim: true },

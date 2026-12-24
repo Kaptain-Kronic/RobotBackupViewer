@@ -111,11 +111,23 @@ def test_extract_refuses_dest_at_or_inside_the_backup(api, backup, tmp_path):
     assert _err(api.files_extract(["MAIN.LS"], str(backup / "sub"))) == "BAD_DEST"
 
 
-def test_extract_refuses_backup_looking_dest(api, backup, tmp_path):
-    dest = tmp_path / "looks_like_a_backup"
+def test_extract_accepts_a_stick_that_already_holds_robot_files(api, backup, tmp_path):
+    """Shares ws_export's destination rule: a folder that merely LOOKS like a
+    backup (a stick of earlier extracts) is fine - the copy lands in its own
+    robot subfolder."""
+    dest = tmp_path / "stick"
     dest.mkdir()
     (dest / "SOME.LS").write_bytes(b"/PROG X\r\n/END\r\n")
-    assert _err(api.files_extract(["MAIN.LS"], str(dest))) == "BAD_DEST"
+    assert _ok(api.files_extract(["MAIN.LS"], str(dest)))["count"] == 1
+    assert (dest / "SOME.LS").read_bytes() == b"/PROG X\r\n/END\r\n"
+
+
+def test_extract_refuses_a_folder_inside_the_library(api, backup, tmp_path, monkeypatch):
+    lib = tmp_path / "library"
+    lib.mkdir()
+    monkeypatch.setattr("backupviewer.settings.library_root", lambda: str(lib))
+    assert _err(api.files_extract(["MAIN.LS"], str(lib / "sub"))) == "BAD_DEST"
+    assert not any(lib.rglob("*.*"))
 
 
 def test_extract_unknown_rel_is_all_or_nothing(api, backup, tmp_path):

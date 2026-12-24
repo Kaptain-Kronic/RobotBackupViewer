@@ -88,6 +88,14 @@ model).
   records the visit as `updated` + `topups`, and runs only after this pull
   has already landed as a complete snapshot of its own. Nothing else may
   write into a backup folder; a second exception needs the same ruling.
+- **Edited copies are not backups.** The edit workspace's saves (its edit
+  history, `edits.py`) land under a robot's reserved `_edits/<date>/<time>/`:
+  NEW folders beside its backups, never inside one, written `.__part` with the
+  `edit.json` marker last, immutable once written, each layered on exactly one
+  dated backup. They live in a robot's `edits[]`, never `backups[]` — nothing
+  that decides latest, staleness, retention, the health scan or the backup
+  export may read one — every screen showing one says "edited", and the backup
+  a copy is layered on is protected from cleanup.
 - **Files are law.** The folder tree is the source of truth; sidecar JSON
   (`robot.json`, `backup.json`) carries identity + config only, never
   claims that contradict what's on disk. Presence = existence. A backup is
@@ -277,4 +285,6 @@ than one that skips its slowest part.
 | the library tree | `BV.libTree` |
 | 3D/2D projection math | `BV.proj3d` |
 | remembering UI state | `BV.tabState` / `BV.persistScroll` / VTable `stateKey` |
+| a program's point references (`P[n:comment]`) | `BV.tpPoints` (live, in the editor) / `ls_edit.apply_point_map` (the export's `/POS`) |
+| keeping edited programs | the edit history — `ws_record` → `edits.py` (never a backup, see the trust contract) |
 | a new file format | a pure parser in `parsers/` + a thin endpoint + `TAB_REQUIREMENTS` |
