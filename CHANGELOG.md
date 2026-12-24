@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## v1.7.2 — programs come in off a stick, edits keep a history beside their backups, a point is one thing everywhere, and exporting to a stick stops being refused
 - **Import programs from outside the library.** The working set's
   **import…** button (or a drop of `.LS` files, or a whole folder, anywhere
   on the workspace) brings programs in off a USB stick or a share — a

@@ -34,6 +34,10 @@ Legend: ✅ shipped · 🔨 being built · 📋 decided, not started · ❓ open
   programs drawn and played in 3D, whole position cards, a camera wall lit end
   to end, floating camera boxes with a camera window and a picker, HTTP
   backups for global-5 robots, and the boot fix.
+- ✅ **1.7.2** — the edit workspace imports programs off a stick, keeps an
+  edit history beside each robot's backups (edited copies, never backups),
+  tracks a program's points as one thing everywhere with the pendant's
+  RENUMBER, and exports to a stick that already holds robot files.
 
 ## 1.x train — small, mostly independent slices
 
