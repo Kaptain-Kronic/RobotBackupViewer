@@ -54,6 +54,22 @@
   any single file that would land inside one; everything lands in its own
   robot-named folder as before, and the summary says which files replaced
   ones already there.
+- **The library keeps your place.** Opening a robot's backup and coming back
+  landed at the top of the tree — folds survived, but the scroll did not, so
+  picking the next robot down the same line meant re-finding the line first.
+  The scroll anchor (which row sat at the top of your screen, and how far
+  into it) is now banked as you scroll and the moment you open a robot, and
+  returning puts that row back exactly where it was. A library listing that
+  resolves after you have already left the screen no longer scrolls whatever
+  tab you moved to.
+- **Tabs survive a refresh.** The server keeps every opened backup's session
+  across a page reload, but the strip rebooted empty and only the active
+  backup got its tab back — the rest stayed open invisibly, uncloseable, and
+  still counting against the six-backup cap, so a refresh near the cap could
+  wedge the app into "backups are already open" until a full restart. The
+  strip now re-seeds itself from the server's own session list on boot: every
+  tab comes back in its order, edited copies keep their badge, and closing
+  one really closes it.
 
 ## v1.7.1 — the app boots whole again, the camera wall pops out into boxes and a window of its own, a picker chooses what the wall shows, and global-5 robots back up over http
 - **Every boot now loads every file — and says so when one does not.** v1.7

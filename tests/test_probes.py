@@ -64,6 +64,7 @@ PROBES = [
     "ui_fk_probe.py",
     "ui_import_probe.py",
     "ui_jobs_probe.py",
+    "ui_libstate_probe.py",
     "ui_logic_probe.py",
     "ui_netstatus_probe.py",
     "ui_points_probe.py",

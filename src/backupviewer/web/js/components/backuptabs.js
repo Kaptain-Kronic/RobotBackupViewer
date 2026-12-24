@@ -64,6 +64,32 @@
       render();
     },
 
+    /* re-seed the strip from the server registry (list_open_sessions rows)
+       after a page refresh: the JS rebooted empty while the server kept every
+       session open — without this the lost tabs are invisible, unclosable,
+       and still count against the session cap. Registry order is open order,
+       and a row the strip already shows keeps its entry (and its lastHash).
+       Pop-outs own their windows and never ride the strip. Never steals
+       currentSid — boot's get_state names the active one via open(). */
+    adopt: function (rows) {
+      var tabs = (rows || []).filter(function (r) {
+        return r && r.sid && r.owner === "tab";
+      });
+      if (!tabs.length) return;
+      var merged = [], seen = {};
+      tabs.forEach(function (r) {
+        var t = find(r.sid) || { sid: r.sid, robotId: r.robot_id || null,
+          label: r.label || "backup", edited: !!r.edited, lastHash: null };
+        merged.push(t);
+        seen[t.sid] = 1;
+      });
+      /* anything the strip shows that the registry list missed stays (a tab
+         opened in the gap between the two boot calls) */
+      BV.session.list.forEach(function (t) { if (!seen[t.sid]) merged.push(t); });
+      BV.session.list = merged;
+      render();
+    },
+
     /* browser dedupe for library opens: a robot already on a tab gets
        focused instead of rebuilt. Returns true when it handled the open. */
     focusRobot: function (robotId) {

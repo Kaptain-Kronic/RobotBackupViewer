@@ -901,10 +901,14 @@ class Api:
 
     @_endpoint
     def list_open_sessions(self):
+        # the strip reseeds itself from this after a page refresh (the JS
+        # rebooted empty while the registry kept every session open), so it
+        # carries whatever a tab renders: label, robot, the edited-copy badge
         return [{"sid": sid, "owner": e["owner"],
                  "label": (e["manifest"] or {}).get("robot_name")
                  or (e["manifest"] or {}).get("name") or sid,
-                 "robot_id": (e["manifest"] or {}).get("robot_id")}
+                 "robot_id": (e["manifest"] or {}).get("robot_id"),
+                 "edited": bool((e["manifest"] or {}).get("edit"))}
                 for sid, e in self._sessions.items()]
 
     # -- shared builders (used by endpoints and search) ---------------------------

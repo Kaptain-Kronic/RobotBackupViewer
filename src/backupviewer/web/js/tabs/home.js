@@ -693,14 +693,24 @@
       _robots = (data && data.robots) || [];
       _lastData = data;
       _isScanning = !!(data && data.scanning);
-      /* repaint IN PLACE: the old tree stays on screen until the new one is
-         built, and the scroll position survives — refreshes (post-action or
-         watcher-triggered) stop flashing and jumping back to the top */
-      saveLensScroll();
-      renderTree(body, data);
-      syncScanStrip(body);
-      restoreLensScroll();
-      reattachProgress();   /* repaint any backups already running */
+      if (document.body.contains(body)) {
+        /* repaint IN PLACE: the old tree stays on screen until the new one is
+           built, and the scroll position survives — refreshes (post-action or
+           watcher-triggered) stop flashing and jumping back to the top */
+        saveLensScroll();
+        renderTree(body, data);
+        syncScanStrip(body);
+        restoreLensScroll();
+        reattachProgress();   /* repaint any backups already running */
+      } else if (_stopScanWatch) {
+        /* routed away while the listing was in flight: keep the data (the
+           next mount renders from cache), skip the detached paint — and
+           restoreLensScroll must not reach into the #view some other screen
+           owns now. The strip's poll stops here, as the skipped
+           syncScanStrip would have. */
+        _stopScanWatch();
+        _stopScanWatch = null;
+      }
       if (data && data.scan_truncated && !_warnedTruncated) {
         _warnedTruncated = true;
         BV.toast("backup scan hit its safety cap — some backups may not be listed", 4000);
@@ -1079,12 +1089,28 @@
 
   function saveLensScroll() {
     if (!_renderedLens || !_libWrap) return;
+    /* a detached wrap (routed away, or a previous mount's) still holds rows,
+       but they measure zero rects against the LIVE #view — anchoring on that
+       would overwrite the memory with wherever some OTHER screen is scrolled */
+    if (!document.body.contains(_libWrap)) return;
     /* a loading/empty body has nothing to anchor — keep the last good memory
        (e.g. a remount's first paint must not wipe the remembered place) */
     if (!_libWrap.querySelector(ANCHOR_SEL)) return;
     var a = scrollAnchor();
     if (a) _lensScroll[_renderedLens] = a;
   }
+
+  /* The anchor memory is written when a repaint STARTS — but browsing is
+     scrolling without repaints, so leaving the screen (open a robot, switch
+     tabs) used to restore wherever the last repaint happened to be, usually
+     the top, and coming back meant re-finding your line. Capture the anchor
+     when scrolling settles instead. Debounced because scrollAnchor() walks
+     rows (per-scroll DOM work on a plant-scale tree costs real milliseconds —
+     see the router's underChrome note), and safe against the router's
+     scroll-to-0 on the way out: that event lands after route() detached the
+     wrap, and saveLensScroll's detached guard drops it. */
+  var _saveScrollSoon = BV.debounce(saveLensScroll, 150);
+  document.getElementById("view").addEventListener("scroll", _saveScrollSoon);
 
   function restoreLensScroll() {
     _renderedLens = viewMode();
@@ -1851,6 +1877,10 @@
   }
 
   function openRobot(r) {
+    /* leaving for the backup: bank the scroll anchor NOW — the settle-debounce
+       above may not have fired when the click lands mid-flick (off home, the
+       detached guard makes this a no-op) */
+    saveLensScroll();
     /* a dead Latest mirror is fine - lib_open falls back to the newest dated
        snapshot; only a robot with NO backups at all is unopenable */
     if (!r.latest_path && !(r.backups && r.backups.length)) {

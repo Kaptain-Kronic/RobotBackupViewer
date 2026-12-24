@@ -569,6 +569,16 @@
          whatever is active (or nothing) */
       return BV.solo ? BV.api.call("get_state", BV.soloSid) : BV.api.call("get_state");
     }).then(function (manifest) {
+      if (BV.solo) return manifest;
+      /* a page refresh reboots the JS but not the server: re-seed the strip
+         from the session registry BEFORE the active manifest claims its tab,
+         so the pre-refresh tabs come back (in open order, closable, counted
+         against the cap) instead of lingering as invisible open sessions */
+      return BV.api.call("list_open_sessions").then(function (rows) {
+        BV.session.adopt(rows);
+        return manifest;
+      }).catch(function () { return manifest; });
+    }).then(function (manifest) {
       if (manifest) {
         if (BV.solo) {
           document.title = manifest.robot_name || manifest.name || "backupviewer";
