@@ -485,7 +485,9 @@ class CvxRemoteSession:
             if seq < self._mouse_next:
                 # a call that arrives after its hole was skipped is stale: sending
                 # it now would replay an old position out of order, and keeping it
-                # rewound the stream to it (min of the buffer) and stalled again
+                # rewound the stream to it (min of the buffer) and stalled again.
+                # (a NEW view on this live session starts above every number the
+                # old one used - cvxmouse.js - so it is never caught here)
                 return
             self._mouse_buf[seq] = (event_id, x, y)
             now = time.monotonic()

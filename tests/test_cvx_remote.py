@@ -548,3 +548,26 @@ def test_a_late_arrival_for_a_skipped_hole_is_dropped():
     s.queue_mouse(1, cx.EV_MOVE, 101, 0)              # the dead call, late
     s.queue_mouse(4, cx.EV_MOVE, 104, 0)
     assert [x for _ev, x in _sent_events(fake)] == [100, 102, 103, 104]
+
+
+def test_a_new_view_on_a_live_session_is_heard():
+    """One session outlives its views (tile -> overlay -> its own window). Each
+    attach starts numbering above the last (cvxmouse.js starts from the clock),
+    so the jump reads as a hole and is skipped once - while a straggler from the
+    old view is still stale and still dropped."""
+    import time
+    s = _session()
+    s._alive = True
+    fake = FakeSock()
+    s._socks[cx.CTRL_PORT] = fake
+    for i in range(3):
+        s.queue_mouse(1000 + i, cx.EV_MOVE, 100 + i, 0)       # the first view
+    time.sleep(cx.CvxRemoteSession.MOUSE_FLUSH_S + 0.3)
+    s.queue_mouse(900000, cx.EV_MOVE, 200, 0)                 # popped out: a new view
+    s.queue_mouse(1003, cx.EV_MOVE, 103, 0)                   # the old one, in flight
+    s.queue_mouse(900001, cx.EV_LDOWN, 201, 0)
+    s.queue_mouse(900002, cx.EV_LUP, 202, 0)
+    time.sleep(cx.CvxRemoteSession.MOUSE_FLUSH_S + 0.3)
+    got = _sent_events(fake)
+    assert [x for _ev, x in got][:3] == [100, 101, 102]
+    assert got[-3:] == [(cx.EV_MOVE, 200), (cx.EV_LDOWN, 201), (cx.EV_LUP, 202)]

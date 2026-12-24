@@ -470,6 +470,14 @@ look odd until you know the history:
    — draining on two threads at once would re-scramble the order the buffer just
    restored — and a hole older than 150 ms is skipped, because "a frozen mouse
    is worse than one lost event" (`:447`).
+3. The client's numbers climb **across attaches**, not just within one:
+   `cvxmouse.js` starts each view from the clock. A session outlives its views
+   (tile → overlay → its own window), and `queue_mouse` drops any number below
+   the last it sent as a stale straggler, so a view that restarted at 0 was
+   dead until it out-counted the one before it. Found reviewing #21, where the
+   drop was added; test-enforced on both sides
+   (`test_a_new_view_on_a_live_session_is_heard`, `mouse.new_view_numbers_above_the_old` in
+   `ui_cvxremote_probe.py`).
 
 **Provenance — how to re-derive `VapiMouseEventId` (memory-only).** This lives
 nowhere in the repo and is the difference between "unrecoverable" and "an hour's

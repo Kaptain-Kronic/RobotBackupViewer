@@ -53,6 +53,7 @@ class FakeSession:
         self.handshake_done = True
         self.error = None
         self.mouse = []          # event ids the frontend forwarded
+        self.seqs = []           # the client numbers they came with
 
     def start(self):
         FakeSession.dials.append(self.ip)
@@ -74,6 +75,7 @@ class FakeSession:
 
     def queue_mouse(self, seq, event_id, x, y):
         self.mouse.append(event_id)
+        self.seqs.append(seq)
 
 
 def bar_buttons(window):
@@ -292,10 +294,28 @@ def probe(window, api):
         # ---- C. the popped-out window adopts, and drops its own pop-out button ----
         live = api._cvx[sid]
         dials_before = list(FakeSession.dials)
+        js(window, """document.querySelector('.cvx-screen').dispatchEvent(
+            new WheelEvent('wheel', {deltaY: 240, bubbles: true, cancelable: true}))""")                     # the overlay drives first
+        deadline = time.time() + 4
+        while time.time() < deadline and not live.seqs:
+            time.sleep(0.2)
+        first_view = list(live.seqs)
         r = api.cvx_remote_window({"session_id": sid, "label": "probe cam"})
         check("popout.opened", r["ok"] is True, f"({r})")
         win2 = api._cvx_windows.get(sid)
         time.sleep(4)
+        # one session, a second view: its numbers must start above the first
+        # view's, or python drops them as stale and the mouse is dead there
+        poll(win2, "!!document.querySelector('.cvx-screen')")
+        js(win2, """document.querySelector('.cvx-screen').dispatchEvent(
+            new WheelEvent('wheel', {deltaY: 240, bubbles: true, cancelable: true}))""")
+        deadline = time.time() + 4
+        while time.time() < deadline and len(live.seqs) <= len(first_view):
+            time.sleep(0.2)
+        second_view = live.seqs[len(first_view):]
+        check("mouse.new_view_numbers_above_the_old",
+              bool(first_view) and bool(second_view) and min(second_view) > max(first_view),
+              f"(first {first_view[-2:]}, second {second_view[:2]})")
         check("popout.chrome_hidden", js(win2, "document.body.classList.contains('cvxwin')")
               and js(win2, "getComputedStyle(document.getElementById('app')).display") == "none")
         btns2 = bar_buttons(win2)

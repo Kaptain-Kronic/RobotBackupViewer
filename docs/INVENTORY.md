@@ -23,7 +23,7 @@ batch lands, or with `--check` to hear about drift).
 > When per-subsystem docs land, they supersede this file for their own area. This
 > map's remaining job is breadth: what exists, and where.
 
-**Scope.** 311 files / ~108,248 lines. Covers everything in the working tree except: the
+**Scope.** 311 files / ~108,308 lines. Covers everything in the working tree except: the
 **Scope.** 265 files / ~78,187 lines. Covers everything in the working tree except: the
 **Scope.** 270 files / ~81,013 lines. Covers everything in the working tree except: the
 `.git` internals, build outputs (`dist/`, `build/`, `__pycache__/`), the private
@@ -59,7 +59,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `docs/subsystems/3d-viewer.md` | 777 | subsystem doc #3 (the 3D viewer): the pendant-proven FK solve and its JS twin, the 228-type table's validated-vs-not honesty, flange residuals re-measured on the pins, the zone degradation ladder, and the unprobed-viewport gap said plainly | docs | active |
 | `docs/subsystems/backup-capture.md` | 875 | subsystem doc #2 (the backup/discovery jobs + shared plumbing): transport ground truth tagged live-run-vs-assumed, the gentle-with-equipment invariants, a dedicated failure-modes section, and the batch-flow coverage gap said plainly | docs | active |
 | `docs/subsystems/parsing.md` | 678 | subsystem doc #1 (parsers/ + session.py): ground truth marked verified-vs-assumed per fact, cross-file invariants, paid-for traps, honest coverage gaps — and the template later subsystem docs follow | docs | active |
-| `docs/subsystems/remote-mobile.md` | 1072 | subsystem doc #4 (CV-X/Matrox remotes + phone view): the reverse-engineered CV-X wire protocol whose reference client is gone, the vendor-reflected mouse enum, the only listening socket's trust posture, and the app's one UAC elevation | docs | active |
+| `docs/subsystems/remote-mobile.md` | 1080 | subsystem doc #4 (CV-X/Matrox remotes + phone view): the reverse-engineered CV-X wire protocol whose reference client is gone, the vendor-reflected mouse enum, the only listening socket's trust posture, and the app's one UAC elevation | docs | active |
 | `packaging/backupviewer.ico` | *75 KB* | multi-resolution app icon embedded in the exe and inherited by the pywebview window | build/config | active |
 | `packaging/backupviewer.spec` | 58 | pyinstaller onefile spec: bundles web/ and cvx_handshake/, edgechromium hidden imports, excludes paramiko | build/config | active |
 | `packaging/libraryimporter.spec` | 41 | pyinstaller onefile spec for libraryimporter.exe, bundling src/libraryimporter/web, no icon | build/config | active |
@@ -72,7 +72,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/cvx_handshake/chan8502_tx.bin` | *96 KB* | captured cv-x 8502 control-channel client handshake: 13 messages incl. six 16 kb blobs, replayed at connect | remote/mobile | active |
 | `src/backupviewer/cvx_handshake/chan8503_tx.bin` | *0.2 KB* | captured cv-x 8503 aux-channel handshake: a single channel-open message replayed to open the aux socket | remote/mobile | active |
 | `src/backupviewer/cvx_handshake/chan8504_tx.bin` | *0.2 KB* | captured cv-x 8504 video-channel handshake: channel-open, video-service open and the frame-ack prime message | remote/mobile | active |
-| `src/backupviewer/cvx_remote.py` | 673 | cv-x remote-desktop client: handshake replay on 3 sockets, jpeg frame harvest, mouse events, mjpeg server | remote/mobile | active |
+| `src/backupviewer/cvx_remote.py` | 675 | cv-x remote-desktop client: handshake replay on 3 sockets, jpeg frame harvest, mouse events, mjpeg server | remote/mobile | active |
 | `src/backupviewer/discover.py` | 1043 | subnet scan job finding fanuc/keyence over ftp and matrox via ethernet/ip, plus adapter list and live name probe; sweep size capped at 4,096 addresses; full-path powershell/explorer | backup capture | active |
 | `src/backupviewer/durable.py` | 148 | crash-safe JSON for the app's own state files: fsync before rename, last good copy kept as .bak, a damaged file read from its .bak and set aside on the next save | shared/infra | active |
 | `src/backupviewer/edits.py` | 700 | edit history + workspace imports: edited copies beside a robot's backups under `_edits/` (layered on one dated backup, `.__part` then marker last, never a backup), the layered-view resolver session and ws_* share, and stick imports copied into appdata | library | active |
@@ -136,7 +136,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/components/builders.js` | 84 | BV.kv / BV.card / BV.hero: dom builders for key-value lists, the card shell and the identity hero line | shared/infra | active |
 | `src/backupviewer/web/js/components/camfeed.js` | 466 | BV.camFeed: the one beat behind every live camera picture - per-img load lifecycle, honesty notes, retry backoff, the rotating per-beat fetch budget and the shared CV-X tile-lease map, fed by any number of surfaces | cameras | active |
 | `src/backupviewer/web/js/components/checklist.js` | 135 | BV.checklist: the one multiselect controller — shift-click ranges, tri-state group boxes, rebind-safe selection | shared/infra | active |
-| `src/backupviewer/web/js/components/cvxmouse.js` | 144 | BV.cvxMouse: the only mouse path to a live CV-X controller - Keyence's own drag event ids, the click-vs-drag dead zone, the move throttle, the wheel accumulator and the per-call sequence number, in one place | cameras | active |
+| `src/backupviewer/web/js/components/cvxmouse.js` | 151 | BV.cvxMouse: the only mouse path to a live CV-X controller - Keyence's own drag event ids, the click-vs-drag dead zone, the move throttle, the wheel accumulator and the per-call sequence number, in one place | cameras | active |
 | `src/backupviewer/web/js/components/dragreorder.js` | 162 | BV.dragReorder: generic drag-to-reorder across drop zones with insertion markers, edge auto-scroll, click guard | shared/infra | active |
 | `src/backupviewer/web/js/components/fk.js` | 110 | BV.fk: js twin of the FANUC forward-kinematics chain — 4x4 matrix math over an imported .def joint chain | 3D viewer | active |
 | `src/backupviewer/web/js/components/floatbox.js` | 327 | BV.FloatBox + BV.floatLayer: draggable/snappable/resizable boxes over a screen - magnet zones with a ghost preview, a lock, fraction geometry that survives a resize | shared/infra | active |
@@ -226,7 +226,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/test_cvx_inspect.py` | 162 | pytest for reading a cv-x camera's own name out of inspect.dat and teaching it into the library | tests | active |
 | `tests/test_cvx_models.py` | 691 | pytest for the cv-x model decoder: containers, zlib-stl gate, calibration self-validation, and the models/export endpoints | tests | active |
 | `tests/test_cvx_program.py` | 540 | pytest for the cv-x inspection-program reader: st-magic gate, recovery-copy fold, name-table and script-grammar refusals, plus the logic tab requirement and the cvx_logic endpoint | tests | active |
-| `tests/test_cvx_remote.py` | 550 | pytest for the cv-x remote wire protocol: framing, ctx echo, jpeg harvest, frame-ack, mouse encode and reorder, plus the firewall assertion that the bundled handshake blobs carry only documentation addresses | tests | active |
+| `tests/test_cvx_remote.py` | 573 | pytest for the cv-x remote wire protocol: framing, ctx echo, jpeg harvest, frame-ack, mouse encode and reorder, plus the firewall assertion that the bundled handshake blobs carry only documentation addresses | tests | active |
 | `tests/test_cvx_stream.py` | 226 | pytest for the mjpeg bridge's flush behavior: a real session against the loopback sim, a raw http client reading the stream — one frame in, the frame plus its idle flush out, and never a third | tests | active |
 | `tests/test_cvx_tiles.py` | 301 | pytest for the cam-lens tile sessions at the api: view-only leases (mouse refused), per-ip idempotent dials, busy vs overlay, the ttl reaper, and adopt-never-redials | tests | active |
 | `tests/test_cvx_window.py` | 273 | pytest for cv-x remote session lifecycle at the api: adopt, reload, pop-out window, host-window fullscreen | tests | active |
@@ -298,7 +298,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/ui_bootcheck_probe.py` | 96 | hidden-window probe of the boot self-check: the recorder against a real failed script load, the judge's ok/reload/halt table, and the halt's words and chrome | tests | active |
 | `tests/ui_camwall_probe.py` | 572 | hidden-window probe of the cam lens at plant scale: nine cv-x tiles, every one paints, none latches dark | tests | active |
 | `tests/ui_cvx3d_probe.py` | 323 | hidden-window probe of the camera overview and 3d view: tabs light/vanish, canvas paints, extract modal, enlarge overlay | tests | active |
-| `tests/ui_cvxremote_probe.py` | 350 | hidden-window probe of the cv-x remote bar, top-bar phone button and pop-out session adoption | tests | active |
+| `tests/ui_cvxremote_probe.py` | 370 | hidden-window probe of the cv-x remote bar, top-bar phone button and pop-out session adoption | tests | active |
 | `tests/ui_cleanup_probe.py` | 391 | hidden-window probe of the manage-backups modal: report/cleanup tabs, verdict folds, pin round-trip, two-click stage with real `_staged` moves, auto-stage sweep | tests | active |
 | `tests/ui_edit_probe.py` | 1758 | hidden-window probe of the #edit workspace: panes, tab strips, find/replace, pane diff, per-robot export | tests | active |
 | `tests/ui_edithistory_probe.py` | 309 | hidden-window probe of import (button + drop, refusals, no twins), save to history, export autosave, edits kept across a restart, and the date picker / banner / tab / program pills of an edited copy | tests | active |
@@ -335,23 +335,23 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 
 | subsystem | files | ~lines |
 |---|---:|---:|
-| tests | 109 | 35,133 |
+| tests | 109 | 35,176 |
 | shared/infra | 30 | 11,537 |
 | library | 6 | 9,301 |
-| docs | 12 | 8,495 |
+| docs | 12 | 8,503 |
 | theming | 34 | 6,805 |
 | backup parsing | 32 | 6,556 |
-| cameras | 18 | 6,500 |
+| cameras | 18 | 6,507 |
 | program editor | 5 | 5,950 |
 | 3D viewer | 18 | 5,500 |
 | backup capture | 7 | 3,672 |
-| remote/mobile | 10 | 2,424 |
+| remote/mobile | 10 | 2,426 |
 | flag scanning | 2 | 2,229 |
 | LibraryImporter | 11 | 1,405 |
 | compare engine | 5 | 1,388 |
 | tools/scripts | 5 | 1,087 |
 | build/config | 7 | 266 |
-| **total** | **311** | **108,248** |
+| **total** | **311** | **108,308** |
 
 > Counts are by *primary* subsystem only — a file appears once, so these add up to the
 > whole repo. The `tests` row is the largest because every probe and unit suite counts as

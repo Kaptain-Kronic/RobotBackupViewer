@@ -20,6 +20,13 @@
        its positioning move) and Python reorders by seq before touching the
        socket. Input is never chained on the bridge promises instead: one lost
        call would stall every later event.
+     * numbering that only ever climbs, ACROSS attaches. One live session
+       outlives its views - a tile opens into the overlay, the overlay pops
+       out into its own window - and Python drops any number below the last one
+       it sent as stale. A new view that counted from 0 again was therefore
+       dead until it out-counted the old one. Starting from the clock puts
+       every attach above the last (100 numbers a millisecond, where a drag
+       uses 22 a second).
 
    Coordinates come from the LIVE rect every time, so a view zoom never enters
    the math and this never has to know one exists.
@@ -44,7 +51,7 @@
 
   BV.cvxMouse = function (screen, opts) {
     opts = opts || {};
-    var seq = 0, lastMove = 0, downBtn = null, pressPt = null;
+    var seq = Date.now() * 100, lastMove = 0, downBtn = null, pressPt = null;
     var dragging = false, wheelAcc = 0;
 
     function on() {
