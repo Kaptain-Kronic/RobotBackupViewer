@@ -447,10 +447,34 @@ def probe(window):
         # This window is HIDDEN, so document.hidden is permanently true and the
         # poller is correctly idle here for the whole run - which is exactly the
         # behaviour we want on the desktop too. So the invariant to assert is
-        # that once the modal is gone, visibility is the ONLY thing still gating
-        # a tick; asserting a bare `true` would be unsatisfiable in this window.
+        # that once the modal is gone, visibility is the only thing still gating
+        # a tick (the idle backoff below never engages during a probe run -
+        # lastInput is minutes young); asserting a bare `true` would be
+        # unsatisfiable in this window.
         check("tick.only_visibility_still_gates_it",
               poll(window, "BV.netstatus._shouldTick() === !document.hidden") is True)
+
+        # ---- idle backoff (the out-of-memory fix) ----
+        # Every bridge round-trip retains ~3 KB in the renderer for a long time
+        # (pywebview delivers results as one-off scripts; WebView2's V8 keeps
+        # each unique source past full GCs), so a pill ticking every 2s into an
+        # untouched app ran plant PCs out of renderer memory over a weekend.
+        # The contract: a fresh app is not idle; five untouched minutes make it
+        # idle; any input wakes it instantly. Time is backdated through the
+        # seam - five real minutes is not a probe's to spend.
+        check("idle.fresh_app_is_not_idle", js(window, "BV.netstatus._idle()") is False)
+        js(window, "BV.netstatus._backdate(6 * 60000)")
+        check("idle.untouched_app_is_idle", js(window, "BV.netstatus._idle()") is True)
+        js(window, "window.dispatchEvent(new PointerEvent('pointermove', {bubbles: true}))")
+        check("idle.input_wakes_it", js(window, "BV.netstatus._idle()") is False)
+        # an open panel means someone is watching the dots: never idle then
+        js(window, "BV.netstatus._backdate(6 * 60000)")
+        js(window, "document.querySelector('#status-net .net-pill').click()")
+        check("idle.open_panel_keeps_full_beat",
+              poll(window, "document.querySelector('.bv-drop .net-panel') "
+                           "&& BV.netstatus._idle() === false") is True)
+        js(window, "window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))")
+        time.sleep(0.3)
 
         # reduced-motion and scroll-to-close are NOT probe-testable here: the
         # probe window emulates no media queries and fires no native scroll

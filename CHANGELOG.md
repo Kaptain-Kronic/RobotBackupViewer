@@ -70,6 +70,16 @@
   strip now re-seeds itself from the server's own session list on boot: every
   tab comes back in its order, edited copies keep their badge, and closing
   one really closes it.
+- **The out-of-memory warning after days idle — found, and starved.** Every
+  bridge round-trip is delivered by pywebview as a freshly-worded one-off
+  script, and WebView2's V8 retains each unique script (~3 KB, measured)
+  past full garbage collections — so the plant-link pill, polling every 2
+  seconds into an untouched app, grew the renderer's heap by roughly 125 MB a
+  day until WebView2 gave up with its out-of-memory page over a long weekend.
+  The pill now backs off to one poll every 30 seconds once the app has seen
+  no input for five minutes (an open panel holds the full beat — someone is
+  watching the dots), and the first touch of the mouse polls immediately, so
+  the pill is current by the time an eye can land on it.
 
 ## v1.7.1 — the app boots whole again, the camera wall pops out into boxes and a window of its own, a picker chooses what the wall shows, and global-5 robots back up over http
 - **Every boot now loads every file — and says so when one does not.** v1.7

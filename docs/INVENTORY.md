@@ -23,7 +23,7 @@ batch lands, or with `--check` to hear about drift).
 > When per-subsystem docs land, they supersede this file for their own area. This
 > map's remaining job is breadth: what exists, and where.
 
-**Scope.** 309 files / ~106,144 lines. Covers everything in the working tree except: the
+**Scope.** 309 files / ~106,216 lines. Covers everything in the working tree except: the
 **Scope.** 265 files / ~78,187 lines. Covers everything in the working tree except: the
 **Scope.** 270 files / ~81,013 lines. Covers everything in the working tree except: the
 `.git` internals, build outputs (`dist/`, `build/`, `__pycache__/`), the private
@@ -45,7 +45,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 |---|---|---|---|---|
 | `.gitignore` | 21 | ignore rules for pycache/build/dist plus the local-only sample backup, real ip list and diag folders | build/config | active |
 | `build_exe.log` | 105 | pyinstaller transcript of one successful onefile build on store python 3.13 with pyinstaller 6.20 *(untracked, local-only)* | build/config | generated |
-| `CHANGELOG.md` | 2110 | prose changelog newest-first: a large unreleased section over v1.4 back to v0.1, feature by feature | docs | active |
+| `CHANGELOG.md` | 2120 | prose changelog newest-first: a large unreleased section over v1.4 back to v0.1, feature by feature | docs | active |
 | `CLAUDE.md` | 290 | the build contract: locked stack, layer map, composition/honesty rules and the plant-identifier firewall | docs | active |
 | `CVX_FTP_LAYOUT.md` | 108 | field notes on the cv-x ftp tree and simulator workspace layout, and what env.dat cannot prove | docs | active |
 | `LICENSE` | 620 | verbatim gnu gpl v3 license text, the license the readme points at | docs | vendored |
@@ -191,7 +191,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `src/backupviewer/web/js/tabs/sysvars.js` | 193 | system vars tab: lazy collapsible $-variable tree with source-file tags; exports treeNode for other tabs | backup parsing | active |
 | `src/backupviewer/web/js/tabs/view3d.js` | 1719 | 3d view tab: svg-projected dcs zones, orbit/pan/zoom + snap cube, posed fk arm, per-check side panel | 3D viewer | active |
 | `src/backupviewer/web/js/theme.js` | 441 | theme data + apply layer: maps 9 theme colors onto css vars, hex/contrast math, the custom-theme color editor | theming | active |
-| `src/backupviewer/web/js/netstatus.js` | 458 | plant-link pill + drop panel: the link ladder as a statusbar pill, segment device list merged with the library, adapter pin / unpin, gentle arp recheck | backup capture | active |
+| `src/backupviewer/web/js/netstatus.js` | 496 | plant-link pill + drop panel: the link ladder as a statusbar pill, segment device list merged with the library, adapter pin / unpin, gentle arp recheck | backup capture | active |
 | `src/backupviewer/web/js/theme_ui.js` | 269 | the theme picker row + drop panel: categories, credits, filter, hover-preview, edit/delete of custom themes | theming | active |
 | `src/backupviewer/web/js/update.js` | 135 | release-check UI: boot autocheck toast, statusbar update pill, about-box updates row with skip-version | shared/infra | active |
 | `src/backupviewer/web/js/util.js` | 567 | boots window.BV: esc/el/fmt/toast/copy, host-window fullscreen, modal+dirtyGuard, menu/dropPanel, collapsible | shared/infra | active |
@@ -307,7 +307,7 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 | `tests/ui_jobs_probe.py` | 265 | hidden-window probe of scans as background jobs: Esc detaches instead of cancelling, the strip row (open re-attaches, ✕ cancels), detached finishes persist to the saved report, discover survives backdrop clicks | tests | active |
 | `tests/ui_libstate_probe.py` | 221 | hidden-window probe of library view memory + the refresh contract: folds and the scroll anchor survive an open-backup roundtrip (anchor by row identity), a page reload re-seeds the session strip from the server registry, folds come back from settings, a re-seeded tab really closes | tests | active |
 | `tests/ui_logic_probe.py` | 227 | hidden-window probe of the camera logic tab: tab lights only on a script-bearing backup, calculation units lead the rail, the show-other toggle, script text renders whole | tests | active |
-| `tests/ui_netstatus_probe.py` | 486 | hidden-window probe of the plant-link pill: state→word table, the why seam, panel open/close, a stale pin, and the honesty locks (absent is hollow, strangers are flagged, an unread probe dims) | tests | active |
+| `tests/ui_netstatus_probe.py` | 510 | hidden-window probe of the plant-link pill: state→word table, the why seam, panel open/close, a stale pin, and the honesty locks (absent is hollow, strangers are flagged, an unread probe dims) | tests | active |
 | `tests/ui_probe.py` | 2108 | the original full-app probe: boots a real local backup and walks every tab, primitive and compare view *(untracked, local-only)* | tests | active |
 | `tests/ui_points_probe.py` | 271 | hidden-window probe of point tracking: first-use list, details → every line, a line → everywhere when the caret leaves it, re-point vs rename, renumber, undo pairing, the exported /POS | tests | active |
 | `tests/ui_positions_probe.py` | 306 | hidden-window probe of the position display: no group column, PR rows expand in place with exact row math, ‹ › group paging, enter toggles, open set + page survive leaving, program positions card does the same | tests | active |
@@ -333,23 +333,23 @@ found nothing referencing the file (`possibly-dead`), it is a build/tool product
 
 | subsystem | files | ~lines |
 |---|---:|---:|
-| tests | 108 | 34,115 |
+| tests | 108 | 34,139 |
 | shared/infra | 29 | 11,114 |
 | library | 6 | 9,242 |
-| docs | 12 | 8,368 |
+| docs | 12 | 8,378 |
 | theming | 34 | 6,801 |
 | backup parsing | 32 | 6,556 |
 | cameras | 18 | 6,372 |
 | program editor | 5 | 5,950 |
 | 3D viewer | 18 | 5,508 |
-| backup capture | 7 | 3,501 |
+| backup capture | 7 | 3,539 |
 | remote/mobile | 10 | 2,252 |
 | flag scanning | 2 | 2,229 |
 | LibraryImporter | 11 | 1,395 |
 | compare engine | 5 | 1,388 |
 | tools/scripts | 5 | 1,087 |
 | build/config | 7 | 266 |
-| **total** | **309** | **106,144** |
+| **total** | **309** | **106,216** |
 
 > Counts are by *primary* subsystem only — a file appears once, so these add up to the
 > whole repo. The `tests` row is the largest because every probe and unit suite counts as

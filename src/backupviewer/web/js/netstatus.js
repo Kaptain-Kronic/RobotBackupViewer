@@ -60,6 +60,35 @@
   var rowEls = {};             /* ip -> row element, so repaints patch in place */
   var skipped = 0;             /* addresses a capped sweep did not reach */
 
+  /* Idle backoff - the out-of-memory fix. pywebview delivers every bridge
+     result as a one-off script whose UNIQUE source WebView2's V8 retains past
+     full GCs (~3 KB per call, measured 2026-10-21; identical sources cost
+     nothing) - so this pill, ticking every 2s into an untouched visible app,
+     grew the renderer heap ~125 MB/day until WebView2 showed its
+     out-of-memory page over a long weekend. Nobody reads a pill while nobody
+     is at the PC: after IDLE_AFTER_MS without input (panel closed - an open
+     panel means someone is watching the dots) the poll drops to IDLE_TICK_MS,
+     and the first input back ticks immediately, so the pill is current by the
+     time an eye can land on it. (document.hidden already stops a minimized
+     window; this covers the common case of an app left open on a desktop.) */
+  var IDLE_AFTER_MS = 5 * 60000;
+  var IDLE_TICK_MS = 30000;
+  var lastInput = Date.now();
+  var lastTick = 0;
+
+  function idle() {
+    return !panel && Date.now() - lastInput >= IDLE_AFTER_MS;
+  }
+
+  function noteInput() {
+    var waking = idle();
+    lastInput = Date.now();
+    if (waking) tick();
+  }
+  ["pointerdown", "pointermove", "keydown", "wheel"].forEach(function (ev) {
+    window.addEventListener(ev, noteInput, { passive: true, capture: true });
+  });
+
   function look(state) { return LOOK[state] || LOOK.unknown; }
   function why(w) { return WHY[w] || (w || "—"); }
 
@@ -126,6 +155,7 @@
   function shouldTick() {
     if (inFlight) return false;                 /* never stack calls */
     if (document.hidden) return false;
+    if (idle() && Date.now() - lastTick < IDLE_TICK_MS) return false;
     if (BV.modalOpen && BV.modalOpen()) return false;
     if (document.querySelector(".cvx-remote")) return false;
     return true;
@@ -133,6 +163,7 @@
 
   function tick(force) {
     if (!force && !shouldTick()) return;
+    lastTick = Date.now();
     inFlight = true;
     BV.api.call("net_status", !!panel).then(function (p) {
       render(p);
@@ -446,6 +477,13 @@
     _shouldTick: shouldTick,
     _look: look,
     _why: why,
+    _idle: idle,
+    /* the probe backdates input (and the last tick) to simulate an app left
+       untouched - five real minutes is not a probe's to spend */
+    _backdate: function (ms) {
+      lastInput = Date.now() - ms;
+      lastTick = Date.now() - ms;
+    },
   };
 
   BV.api.ready.then(function (ok) {
